@@ -2,9 +2,25 @@ using System.Runtime.InteropServices;
 
 namespace CouchSwitch.Services;
 
-public record DisplayTargetItem(string Token, string FriendlyName, string DevicePath, bool IsCurrentlyActive)
+public record DisplayResolutionMode(int Width, int Height, int RefreshRate, bool IsNative = false)
 {
-    public override string ToString() => $"{FriendlyName} ({Token})";
+    public override string ToString() => IsNative
+        ? $"{Width} x {Height} @ {RefreshRate}Hz (Native Recommended)"
+        : $"{Width} x {Height} @ {RefreshRate}Hz";
+}
+
+public record DisplayTargetItem(
+    string Token,
+    string FriendlyName,
+    string DevicePath,
+    bool IsCurrentlyActive,
+    int NativeWidth,
+    int NativeHeight,
+    int NativeHz)
+{
+    public override string ToString() => NativeWidth > 0
+        ? $"{FriendlyName} ({Token} — {NativeWidth}x{NativeHeight}@{NativeHz}Hz)"
+        : $"{FriendlyName} ({Token})";
 }
 
 public class DisplayService
@@ -45,10 +61,46 @@ public class DisplayService
         [MarshalAs(UnmanagedType.ByValArray, SizeConst = 48)] public byte[] data;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct VIDEO_SIGNAL_INFO
+    {
+        public ulong pixelRate;
+        public RATIONAL hSyncFreq;
+        public RATIONAL vSyncFreq;
+        public uint activeCx;
+        public uint activeCy;
+        public uint totalCx;
+        public uint totalCy;
+        public uint videoStandard;
+        public uint scanLineOrdering;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TARGET_PREFERRED_MODE
+    {
+        public uint type; // DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_PREFERRED_MODE = 3
+        public uint size;
+        public LUID adapterId;
+        public uint id;
+        public uint width;
+        public uint height;
+        public VIDEO_SIGNAL_INFO targetVideoSignalInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SOURCE_DEVICE_NAME
+    {
+        public uint type; // DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_DEVICE_NAME = 1
+        public uint size;
+        public LUID adapterId;
+        public uint id;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string viewGdiDeviceName;
+    }
+
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct TARGET_DEVICE_NAME
     {
-        public uint type;
+        public uint type; // DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME = 2
         public uint size;
         public LUID adapterId;
         public uint id;
@@ -100,6 +152,8 @@ public class DisplayService
     [DllImport("user32.dll")] private static extern int QueryDisplayConfig(uint flags, ref uint numPaths, [Out] PATH_INFO[] paths, ref uint numModes, [Out] MODE_INFO[] modes, IntPtr topo);
     [DllImport("user32.dll")] private static extern int SetDisplayConfig(uint numPathArrayElements, [In] PATH_INFO[]? pathArray, uint numModeInfoArrayElements, IntPtr modeInfoArray, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int DisplayConfigGetDeviceInfo(ref TARGET_DEVICE_NAME req);
+    [DllImport("user32.dll")] private static extern int DisplayConfigGetDeviceInfo(ref TARGET_PREFERRED_MODE req);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int DisplayConfigGetDeviceInfo(ref SOURCE_DEVICE_NAME req);
     [DllImport("user32.dll", CharSet = CharSet.Ansi)] private static extern int EnumDisplaySettings(string? deviceName, int modeNum, ref DEVMODE devMode);
     [DllImport("user32.dll", CharSet = CharSet.Ansi)] private static extern int ChangeDisplaySettingsEx(string? lpszDeviceName, ref DEVMODE lpDevMode, IntPtr hwnd, uint dwflags, IntPtr lParam);
 
@@ -135,12 +189,183 @@ public class DisplayService
             bool active = (paths[i].flags & 1) != 0;
             string friendly = string.IsNullOrWhiteSpace(tn.monitorFriendlyDeviceName) ? token : tn.monitorFriendlyDeviceName;
 
+            var (natW, natH, natHz) = QueryPreferredEdidMode(paths[i].targetInfo.adapterId, paths[i].targetInfo.id);
+            if (active && natW > 0 && natH > 0)
+            {
+                var src = new SOURCE_DEVICE_NAME
+                {
+                    type = 1,
+                    size = (uint)Marshal.SizeOf<SOURCE_DEVICE_NAME>(),
+                    adapterId = paths[i].sourceInfo.adapterId,
+                    id = paths[i].sourceInfo.id
+                };
+                if (DisplayConfigGetDeviceInfo(ref src) == 0 && !string.IsNullOrWhiteSpace(src.viewGdiDeviceName))
+                {
+                    int maxHz = QueryMaxRefreshAtResolution(src.viewGdiDeviceName, natW, natH);
+                    if (maxHz > natHz) natHz = maxHz;
+                }
+            }
+
             if (!results.TryGetValue(token, out var existing) || (!existing.IsCurrentlyActive && active))
             {
-                results[token] = new DisplayTargetItem(token, friendly, tn.monitorDevicePath ?? "", active);
+                results[token] = new DisplayTargetItem(token, friendly, tn.monitorDevicePath ?? "", active, natW, natH, natHz);
             }
         }
         return results.Values.ToList();
+    }
+
+    public List<DisplayResolutionMode> GetSupportedModesForDisplay(string? matchToken)
+    {
+        var list = new List<DisplayResolutionMode>();
+        int natW = 0, natH = 0, natHz = 0;
+        string? gdiDevice = null;
+
+        if (!string.IsNullOrWhiteSpace(matchToken) &&
+            GetDisplayConfigBufferSizes(QDC_ALL_PATHS, out uint np, out uint nm) == 0)
+        {
+            var paths = new PATH_INFO[np];
+            var modes = new MODE_INFO[nm];
+            if (QueryDisplayConfig(QDC_ALL_PATHS, ref np, paths, ref nm, modes, IntPtr.Zero) == 0)
+            {
+                for (int i = 0; i < np; i++)
+                {
+                    if (!paths[i].targetInfo.targetAvailable) continue;
+
+                    var tn = new TARGET_DEVICE_NAME
+                    {
+                        type = 2,
+                        size = (uint)Marshal.SizeOf<TARGET_DEVICE_NAME>(),
+                        adapterId = paths[i].targetInfo.adapterId,
+                        id = paths[i].targetInfo.id
+                    };
+                    if (DisplayConfigGetDeviceInfo(ref tn) != 0) continue;
+
+                    string combined = $"{tn.monitorFriendlyDeviceName} {tn.monitorDevicePath}";
+                    if (!combined.Contains(matchToken, StringComparison.OrdinalIgnoreCase)) continue;
+
+                    if (natW == 0)
+                        (natW, natH, natHz) = QueryPreferredEdidMode(paths[i].targetInfo.adapterId, paths[i].targetInfo.id);
+
+                    if ((paths[i].flags & 1) != 0)
+                    {
+                        var src = new SOURCE_DEVICE_NAME
+                        {
+                            type = 1,
+                            size = (uint)Marshal.SizeOf<SOURCE_DEVICE_NAME>(),
+                            adapterId = paths[i].sourceInfo.adapterId,
+                            id = paths[i].sourceInfo.id
+                        };
+                        if (DisplayConfigGetDeviceInfo(ref src) == 0 && !string.IsNullOrWhiteSpace(src.viewGdiDeviceName))
+                        {
+                            gdiDevice = src.viewGdiDeviceName;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(gdiDevice))
+        {
+            var seen = new HashSet<(int W, int H, int Hz)>();
+            var dm = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
+            for (int idx = 0; EnumDisplaySettings(gdiDevice, idx, ref dm) != 0; idx++)
+            {
+                if (dm.dmBitsPerPel < 32 || (dm.dmDisplayFlags & 2) != 0) continue;
+                if (dm.dmPelsWidth < 1280 || dm.dmPelsHeight < 720) continue;
+
+                // Normalize 59Hz -> 60Hz / 119Hz -> 120Hz for cleaner selection if exact pair isn't added yet
+                int normHz = dm.dmDisplayFrequency switch
+                {
+                    59 => 60,
+                    119 => 120,
+                    239 => 240,
+                    _ => dm.dmDisplayFrequency
+                };
+
+                if (seen.Add((dm.dmPelsWidth, dm.dmPelsHeight, normHz)))
+                {
+                    bool isNat = dm.dmPelsWidth == natW && dm.dmPelsHeight == natH && Math.Abs(normHz - natHz) <= 2;
+                    list.Add(new DisplayResolutionMode(dm.dmPelsWidth, dm.dmPelsHeight, normHz, isNat));
+                }
+            }
+        }
+
+        if (natW > 0 && natH > 0 && !list.Any(m => m.Width == natW && m.Height == natH && Math.Abs(m.RefreshRate - natHz) <= 2))
+        {
+            list.Add(new DisplayResolutionMode(natW, natH, natHz > 0 ? natHz : 60, IsNative: true));
+        }
+
+        // Standard fallback modes for TVs currently in standby (720p, 1080p, 1440p, 4K 60/120Hz)
+        if (list.Count <= 1)
+        {
+            var fallbacks = new (int W, int H, int Hz)[]
+            {
+                (3840, 2160, 120),
+                (3840, 2160, 60),
+                (2560, 1440, 144),
+                (2560, 1440, 120),
+                (2560, 1440, 60),
+                (1920, 1080, 240),
+                (1920, 1080, 144),
+                (1920, 1080, 120),
+                (1920, 1080, 60),
+                (1366, 768, 60),
+                (1280, 720, 60)
+            };
+
+            foreach (var f in fallbacks)
+            {
+                if (!list.Any(m => m.Width == f.W && m.Height == f.H && m.RefreshRate == f.Hz))
+                    list.Add(new DisplayResolutionMode(f.W, f.H, f.Hz));
+            }
+        }
+
+        return list
+            .OrderByDescending(m => m.IsNative)
+            .ThenByDescending(m => (long)m.Width * m.Height)
+            .ThenByDescending(m => m.RefreshRate)
+            .ToList();
+    }
+
+    private static int QueryMaxRefreshAtResolution(string gdiDevice, int width, int height)
+    {
+        int maxHz = 0;
+        var dm = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
+        for (int idx = 0; EnumDisplaySettings(gdiDevice, idx, ref dm) != 0; idx++)
+        {
+            if (dm.dmBitsPerPel >= 32 && (dm.dmDisplayFlags & 2) == 0 &&
+                dm.dmPelsWidth == width && dm.dmPelsHeight == height && dm.dmDisplayFrequency > maxHz)
+            {
+                maxHz = dm.dmDisplayFrequency;
+            }
+        }
+        return maxHz;
+    }
+
+    private static (int Width, int Height, int Hz) QueryPreferredEdidMode(LUID adapterId, uint targetId)
+    {
+        var pref = new TARGET_PREFERRED_MODE
+        {
+            type = 3,
+            size = (uint)Marshal.SizeOf<TARGET_PREFERRED_MODE>(),
+            adapterId = adapterId,
+            id = targetId
+        };
+
+        if (DisplayConfigGetDeviceInfo(ref pref) == 0 && pref.width > 0 && pref.height > 0)
+        {
+            int hz = 60;
+            if (pref.targetVideoSignalInfo.vSyncFreq.Denominator > 0)
+            {
+                hz = (int)Math.Round((double)pref.targetVideoSignalInfo.vSyncFreq.Numerator / pref.targetVideoSignalInfo.vSyncFreq.Denominator);
+                if (hz == 59) hz = 60;
+                else if (hz == 119) hz = 120;
+            }
+            return ((int)pref.width, (int)pref.height, hz);
+        }
+
+        return (0, 0, 0);
     }
 
     public bool IsDisplayAvailable(string matchToken)

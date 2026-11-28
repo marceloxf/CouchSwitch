@@ -53,7 +53,7 @@ public sealed class SessionWatcherService : IDisposable
         // Default: Steam Big Picture
         if (FindBigPictureWindows().Count > 0)
         {
-            log?.Invoke("Refreshing existing Steam Big Picture window onto 4K TV...");
+            log?.Invoke("Refreshing existing Steam Big Picture window onto TV display...");
             CloseCouchFrontend();
             await Task.Delay(1500);
         }

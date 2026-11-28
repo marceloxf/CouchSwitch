@@ -66,6 +66,7 @@ public class AppSettings
 
     public SmartTvConfig Tv { get; set; } = new();
     public TriggerConfig Triggers { get; set; } = new();
+    public string OptimizationPreference { get; set; } = "Auto"; // "Auto" | "Quality" | "Performance"
     public List<string> DisabledSmartPresetIds { get; set; } = new();
     public List<CustomGameSnapshot> CustomSnapshots { get; set; } = new();
 

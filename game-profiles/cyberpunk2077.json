@@ -4,26 +4,37 @@
   "configPath": "%LOCALAPPDATA%\\CD Projekt Red\\Cyberpunk 2077\\UserSettings.json",
   "format": "cyberpunk_json",
   "processNames": ["Cyberpunk2077"],
-  "deskRules": [
-    { "group": "/video/display", "option": "Resolution", "value": "{DESK_WIDTH}x{DESK_HEIGHT}" },
+  "adaptiveRules": [
+    { "group": "/video/display", "option": "Resolution", "value": "{TARGET_WIDTH}x{TARGET_HEIGHT}" },
     { "group": "/video/display", "option": "WindowMode", "value": "BorderlessWindowed", "index": 1 },
-    { "group": "/audio/dynamicrange", "option": "SpeakerSetup", "value": "Headphones", "index": 1 },
-    { "group": "/graphics/raytracing", "option": "RayTracing", "boolValue": true },
-    { "group": "/graphics/raytracing", "option": "RayTracedReflections", "boolValue": true },
-    { "gpuVendor": "AMD", "group": "/graphics/presets", "option": "FSR3", "value": "Auto", "index": 0 },
-    { "gpuVendor": "AMD", "group": "/graphics/presets", "option": "FSR4", "value": "Auto", "index": 0 },
-    { "gpuVendor": "NVIDIA", "group": "/graphics/presets", "option": "DLSS", "value": "Auto", "index": 0 },
-    { "gpuVendor": "INTEL", "group": "/graphics/presets", "option": "XESS", "value": "Auto", "index": 0 }
+
+    { "allowRayTracing": true, "group": "/graphics/raytracing", "option": "RayTracing", "boolValue": true },
+    { "allowRayTracing": true, "group": "/graphics/raytracing", "option": "RayTracedReflections", "boolValue": true },
+    { "allowRayTracing": false, "group": "/graphics/raytracing", "option": "RayTracing", "boolValue": false },
+    { "allowRayTracing": false, "group": "/graphics/raytracing", "option": "RayTracedReflections", "boolValue": false },
+
+    { "cpuTiers": ["High"], "group": "/gameplay/performance", "option": "CrowdDensity", "value": "High", "index": 2 },
+    { "cpuTiers": ["Mid"], "group": "/gameplay/performance", "option": "CrowdDensity", "value": "Medium", "index": 1 },
+    { "cpuTiers": ["Low"], "group": "/gameplay/performance", "option": "CrowdDensity", "value": "Low", "index": 0 },
+
+    { "gpuVendor": "AMD", "renderTiers": ["NativeUltra"], "group": "/graphics/presets", "option": "FSR3", "value": "Auto", "index": 0 },
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "group": "/graphics/presets", "option": "FSR3", "value": "Quality", "index": 1 },
+    { "gpuVendor": "AMD", "renderTiers": ["BalancedUpscale"], "group": "/graphics/presets", "option": "FSR3", "value": "Balanced", "index": 2 },
+    { "gpuVendor": "AMD", "renderTiers": ["PerformanceUpscale"], "group": "/graphics/presets", "option": "FSR3", "value": "Performance", "index": 3 },
+
+    { "gpuVendor": "NVIDIA", "renderTiers": ["NativeUltra"], "group": "/graphics/presets", "option": "DLSS", "value": "Auto", "index": 0 },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale"], "group": "/graphics/presets", "option": "DLSS", "value": "Quality", "index": 1 },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["BalancedUpscale"], "group": "/graphics/presets", "option": "DLSS", "value": "Balanced", "index": 2 },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["PerformanceUpscale"], "group": "/graphics/presets", "option": "DLSS", "value": "Performance", "index": 3 },
+
+    { "gpuVendor": "INTEL", "renderTiers": ["NativeUltra"], "group": "/graphics/presets", "option": "XESS", "value": "Auto", "index": 0 },
+    { "gpuVendor": "INTEL", "renderTiers": ["QualityUpscale"], "group": "/graphics/presets", "option": "XESS", "value": "Quality", "index": 1 },
+    { "gpuVendor": "INTEL", "renderTiers": ["BalancedUpscale", "PerformanceUpscale"], "group": "/graphics/presets", "option": "XESS", "value": "Balanced", "index": 2 }
+  ],
+  "deskRules": [
+    { "group": "/audio/dynamicrange", "option": "SpeakerSetup", "value": "Headphones", "index": 1 }
   ],
   "couchRules": [
-    { "group": "/video/display", "option": "Resolution", "value": "{COUCH_WIDTH}x{COUCH_HEIGHT}" },
-    { "group": "/video/display", "option": "WindowMode", "value": "BorderlessWindowed", "index": 1 },
-    { "group": "/audio/dynamicrange", "option": "SpeakerSetup", "value": "TVSpeakers", "index": 2 },
-    { "gpuVendor": "AMD", "group": "/graphics/raytracing", "option": "RayTracing", "boolValue": false },
-    { "gpuVendor": "AMD", "group": "/graphics/raytracing", "option": "RayTracedReflections", "boolValue": false },
-    { "gpuVendor": "AMD", "group": "/graphics/presets", "option": "FSR3", "value": "Quality", "index": 1 },
-    { "gpuVendor": "AMD", "group": "/graphics/presets", "option": "FSR4", "value": "Quality", "index": 1 },
-    { "gpuVendor": "NVIDIA", "group": "/graphics/presets", "option": "DLSS", "value": "Balanced", "index": 2 },
-    { "gpuVendor": "INTEL", "group": "/graphics/presets", "option": "XESS", "value": "Quality", "index": 1 }
+    { "group": "/audio/dynamicrange", "option": "SpeakerSetup", "value": "TVSpeakers", "index": 2 }
   ]
 }

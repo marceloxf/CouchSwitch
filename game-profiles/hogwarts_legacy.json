@@ -1,0 +1,29 @@
+{
+  "id": "hogwarts_legacy",
+  "name": "Hogwarts Legacy",
+  "configPath": "%LOCALAPPDATA%\\Hogwarts Legacy\\Saved\\Config\\WindowsNoEditor\\GameUserSettings.ini",
+  "format": "regex",
+  "processNames": ["HogwartsLegacy"],
+  "adaptiveRules": [
+    { "pattern": "ResolutionSizeX=\\d+", "replacement": "ResolutionSizeX={TARGET_WIDTH}" },
+    { "pattern": "ResolutionSizeY=\\d+", "replacement": "ResolutionSizeY={TARGET_HEIGHT}" },
+    { "pattern": "LastUserConfirmedResolutionSizeX=\\d+", "replacement": "LastUserConfirmedResolutionSizeX={TARGET_WIDTH}" },
+    { "pattern": "LastUserConfirmedResolutionSizeY=\\d+", "replacement": "LastUserConfirmedResolutionSizeY={TARGET_HEIGHT}" },
+
+    { "allowRayTracing": false, "pattern": "bEnableRaytracingShadows=True", "replacement": "bEnableRaytracingShadows=False" },
+    { "allowRayTracing": false, "pattern": "bEnableRaytracingReflections=True", "replacement": "bEnableRaytracingReflections=False" },
+
+    { "renderTiers": ["NativeUltra"], "pattern": "UpscaleMode=[\\w_]+", "replacement": "UpscaleMode=None" },
+
+    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale"], "pattern": "UpscaleMode=[\\w_]+", "replacement": "UpscaleMode=DLSS_Quality" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["BalancedUpscale"], "pattern": "UpscaleMode=[\\w_]+", "replacement": "UpscaleMode=DLSS_Balanced" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["PerformanceUpscale"], "pattern": "UpscaleMode=[\\w_]+", "replacement": "UpscaleMode=DLSS_Performance" },
+
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "pattern": "UpscaleMode=[\\w_]+", "replacement": "UpscaleMode=AMD_FSR2_Quality" },
+    { "gpuVendor": "AMD", "renderTiers": ["BalancedUpscale"], "pattern": "UpscaleMode=[\\w_]+", "replacement": "UpscaleMode=AMD_FSR2_Balanced" },
+    { "gpuVendor": "AMD", "renderTiers": ["PerformanceUpscale"], "pattern": "UpscaleMode=[\\w_]+", "replacement": "UpscaleMode=AMD_FSR2_Performance" },
+
+    { "gpuVendor": "INTEL", "renderTiers": ["QualityUpscale"], "pattern": "UpscaleMode=[\\w_]+", "replacement": "UpscaleMode=Intel_XeSS_Quality" },
+    { "gpuVendor": "INTEL", "renderTiers": ["BalancedUpscale", "PerformanceUpscale"], "pattern": "UpscaleMode=[\\w_]+", "replacement": "UpscaleMode=Intel_XeSS_Balanced" }
+  ]
+}

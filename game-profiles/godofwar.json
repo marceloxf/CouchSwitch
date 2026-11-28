@@ -1,0 +1,24 @@
+{
+  "id": "godofwar",
+  "name": "God of War",
+  "configPath": "%USERPROFILE%\\Saved Games\\God of War\\settings.ini",
+  "format": "regex",
+  "processNames": ["GoW"],
+  "adaptiveRules": [
+    { "pattern": "OutputWidth=\\d+", "replacement": "OutputWidth={TARGET_WIDTH}" },
+    { "pattern": "OutputHeight=\\d+", "replacement": "OutputHeight={TARGET_HEIGHT}" },
+
+    { "renderTiers": ["NativeUltra"], "pattern": "DLSS=\\d+", "replacement": "DLSS=0" },
+    { "renderTiers": ["NativeUltra"], "pattern": "FSR=\\d+", "replacement": "FSR=0" },
+
+    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale"], "pattern": "DLSS=\\d+", "replacement": "DLSS=2" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["BalancedUpscale"], "pattern": "DLSS=\\d+", "replacement": "DLSS=3" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["PerformanceUpscale"], "pattern": "DLSS=\\d+", "replacement": "DLSS=4" },
+
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "pattern": "FSR=\\d+", "replacement": "FSR=2" },
+    { "gpuVendor": "AMD", "renderTiers": ["BalancedUpscale"], "pattern": "FSR=\\d+", "replacement": "FSR=3" },
+    { "gpuVendor": "AMD", "renderTiers": ["PerformanceUpscale"], "pattern": "FSR=\\d+", "replacement": "FSR=4" },
+
+    { "gpuVendor": "INTEL", "renderTiers": ["QualityUpscale", "BalancedUpscale"], "pattern": "FSR=\\d+", "replacement": "FSR=2" }
+  ]
+}

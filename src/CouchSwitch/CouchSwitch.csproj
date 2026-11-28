@@ -9,10 +9,10 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>CouchSwitch</AssemblyName>
     <RootNamespace>CouchSwitch</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Authors>Marcelo Ferreira</Authors>
     <Product>CouchSwitch</Product>
-    <Description>Turn your Windows PC into a 1-click 4K Living Room Console with Virtual HDMI-CEC and Auto-4K Game Profiles.</Description>
+    <Description>Turn your Windows PC into a 1-click Living Room Console for any TV with Virtual HDMI-CEC and Hardware-Aware Game Optimization.</Description>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 

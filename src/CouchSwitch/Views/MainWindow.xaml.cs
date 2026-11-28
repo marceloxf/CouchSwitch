@@ -41,6 +41,7 @@ public partial class MainWindow : Window
     private readonly ModeOrchestrator _orchestrator;
     private readonly ObservableCollection<SmartPresetRowViewModel> _presetRows = new();
     private readonly ObservableCollection<CustomSnapshotRowViewModel> _snapshotRows = new();
+    private bool _suppressUiEvents;
 
     public bool AllowFullClose { get; set; }
 
@@ -70,7 +71,7 @@ public partial class MainWindow : Window
         };
 
         LoadAllIntoUi();
-        _orchestrator.Log("CouchSwitch v1.0 initialized and ready.");
+        _orchestrator.Log("CouchSwitch v1.1 initialized with Hardware-Aware Optimizer.");
     }
 
     private void ApplyDarkTitleBar()
@@ -97,8 +98,9 @@ public partial class MainWindow : Window
 
     private void LoadAllIntoUi()
     {
-        var gpu = _orchestrator.GameProfiles.DetectPrimaryGpu();
-        GpuBadgeText.Text = $"GPU: {gpu.Name} ({gpu.Vendor})";
+        var hw = _orchestrator.GameProfiles.Hardware.GetHardwareSummary();
+        GpuBadgeText.Text = hw.ShortBadge;
+        GpuBadgeText.ToolTip = $"CPU: {hw.CpuName} ({hw.CpuCores}C/{hw.CpuThreads}T)\nGPU: {hw.GpuName} ({hw.GpuVramGb} GB VRAM, Tier {hw.GpuTier}/5)\nSystem RAM: {hw.SystemRamGb} GB";
 
         RefreshHardwareDropdowns();
         LoadTvTab();
@@ -135,14 +137,25 @@ public partial class MainWindow : Window
     private void RefreshDashboardSummaries()
     {
         var s = _orchestrator.Settings;
+        var hw = _orchestrator.GameProfiles.Hardware;
+
+        string couchResShort = HardwareProfilerService.FormatResolutionShort(s.Couch.Width, s.Couch.Height);
+        string deskResShort = HardwareProfilerService.FormatResolutionShort(s.Desk.Width, s.Desk.Height);
+
+        var couchEval = hw.EvaluateForDisplay(s.Couch.Width, s.Couch.Height, s.Couch.RefreshRate, s.OptimizationPreference);
+        var deskEval = hw.EvaluateForDisplay(s.Desk.Width, s.Desk.Height, s.Desk.RefreshRate, s.OptimizationPreference);
+
+        DashCouchTitleText.Text = $"Couch Mode ({couchResShort} {s.Couch.RefreshRate}Hz TV)";
+        DashDeskTitleText.Text = $"Desk Mode ({deskResShort} {s.Desk.RefreshRate}Hz)";
+
         string tvName = string.IsNullOrWhiteSpace(s.Couch.DisplayName)
-            ? (string.IsNullOrWhiteSpace(s.Tv.FriendlyName) ? "4K TV" : s.Tv.FriendlyName)
+            ? (string.IsNullOrWhiteSpace(s.Tv.FriendlyName) ? "TV" : s.Tv.FriendlyName)
             : s.Couch.DisplayName;
 
-        string deskName = string.IsNullOrWhiteSpace(s.Desk.DisplayName) ? "PC Monitor" : s.Desk.DisplayName;
+        string deskName = string.IsNullOrWhiteSpace(s.Desk.DisplayName) ? "Monitor" : s.Desk.DisplayName;
 
-        DashCouchSummaryText.Text = $"{tvName} • {s.Couch.Width}x{s.Couch.Height} @ {s.Couch.RefreshRate}Hz • Audio: {(string.IsNullOrWhiteSpace(s.Couch.AudioDeviceName) ? "Auto" : s.Couch.AudioDeviceName)}";
-        DashDeskSummaryText.Text = $"{deskName} • {s.Desk.Width}x{s.Desk.Height} @ {s.Desk.RefreshRate}Hz • Audio: {(string.IsNullOrWhiteSpace(s.Desk.AudioDeviceName) ? "Auto" : s.Desk.AudioDeviceName)}";
+        DashCouchSummaryText.Text = $"{tvName} • {s.Couch.Width}x{s.Couch.Height} @ {s.Couch.RefreshRate}Hz • Games: {couchEval.HumanSummary}";
+        DashDeskSummaryText.Text = $"{deskName} • {s.Desk.Width}x{s.Desk.Height} @ {s.Desk.RefreshRate}Hz • Games: {deskEval.HumanSummary}";
 
         DashCecStatusText.Text = s.Tv.ControllerType == "AndroidTv" && !string.IsNullOrWhiteSpace(s.Tv.IpAddress)
             ? $"Android TV ({s.Tv.IpAddress})"
@@ -156,46 +169,80 @@ public partial class MainWindow : Window
         };
 
         DashHotkeysStatusText.Text = $"{s.Triggers.CouchHotkey} / {s.Triggers.DeskHotkey}";
+        RefreshHardwareOptimizerBanner();
+    }
+
+    private void RefreshHardwareOptimizerBanner()
+    {
+        var s = _orchestrator.Settings;
+        var profiler = _orchestrator.GameProfiles.Hardware;
+        var hw = profiler.GetHardwareSummary();
+        string pref = GetSelectedTag(CmbOptimizationPref, s.OptimizationPreference);
+
+        var deskEval = profiler.EvaluateForDisplay(s.Desk.Width, s.Desk.Height, s.Desk.RefreshRate, pref);
+        var couchEval = profiler.EvaluateForDisplay(s.Couch.Width, s.Couch.Height, s.Couch.RefreshRate, pref);
+
+        TxtHwProfileSummary.Text = $"{hw.GpuName} ({hw.GpuVramGb} GB VRAM, Tier {hw.GpuTier}/5)  •  {hw.CpuName} ({hw.CpuCores}C/{hw.CpuThreads}T)  •  {hw.SystemRamGb} GB RAM";
+        TxtEvaluatedTiersSummary.Text = $"Desk Profile -> {deskEval.HumanSummary}   |   Couch TV Profile -> {couchEval.HumanSummary}   |   VRAM Textures: {couchEval.TextureTier}";
     }
 
     private void RefreshHardwareDropdowns()
     {
-        var s = _orchestrator.Settings;
-        var displays = _orchestrator.Display.GetAvailableDisplays();
-        var audios = _orchestrator.Audio.GetPlaybackDevices();
+        _suppressUiEvents = true;
+        try
+        {
+            var s = _orchestrator.Settings;
+            var displays = _orchestrator.Display.GetAvailableDisplays();
+            var audios = _orchestrator.Audio.GetPlaybackDevices();
 
-        CmbDeskDisplay.ItemsSource = displays;
-        CmbCouchDisplay.ItemsSource = displays;
+            CmbDeskDisplay.ItemsSource = displays;
+            CmbCouchDisplay.ItemsSource = displays;
 
-        CmbDeskDisplay.SelectedItem = displays.FirstOrDefault(d =>
-            !string.IsNullOrWhiteSpace(s.Desk.DisplayToken) &&
-            d.Token.Contains(s.Desk.DisplayToken, StringComparison.OrdinalIgnoreCase));
+            CmbDeskDisplay.SelectedItem = displays.FirstOrDefault(d =>
+                !string.IsNullOrWhiteSpace(s.Desk.DisplayToken) &&
+                d.Token.Contains(s.Desk.DisplayToken, StringComparison.OrdinalIgnoreCase));
 
-        CmbCouchDisplay.SelectedItem = displays.FirstOrDefault(d =>
-            !string.IsNullOrWhiteSpace(s.Couch.DisplayToken) &&
-            d.Token.Contains(s.Couch.DisplayToken, StringComparison.OrdinalIgnoreCase));
+            CmbCouchDisplay.SelectedItem = displays.FirstOrDefault(d =>
+                !string.IsNullOrWhiteSpace(s.Couch.DisplayToken) &&
+                d.Token.Contains(s.Couch.DisplayToken, StringComparison.OrdinalIgnoreCase));
 
-        TxtDeskToken.Text = s.Desk.DisplayToken;
-        TxtDeskWidth.Text = s.Desk.Width.ToString();
-        TxtDeskHeight.Text = s.Desk.Height.ToString();
-        TxtDeskHz.Text = s.Desk.RefreshRate.ToString();
+            TxtDeskToken.Text = s.Desk.DisplayToken;
+            TxtDeskWidth.Text = s.Desk.Width.ToString();
+            TxtDeskHeight.Text = s.Desk.Height.ToString();
+            TxtDeskHz.Text = s.Desk.RefreshRate.ToString();
 
-        TxtCouchToken.Text = s.Couch.DisplayToken;
-        TxtCouchWidth.Text = s.Couch.Width.ToString();
-        TxtCouchHeight.Text = s.Couch.Height.ToString();
-        TxtCouchHz.Text = s.Couch.RefreshRate.ToString();
+            TxtCouchToken.Text = s.Couch.DisplayToken;
+            TxtCouchWidth.Text = s.Couch.Width.ToString();
+            TxtCouchHeight.Text = s.Couch.Height.ToString();
+            TxtCouchHz.Text = s.Couch.RefreshRate.ToString();
 
-        CmbDeskAudio.ItemsSource = audios;
-        CmbCouchAudio.ItemsSource = audios;
+            PopulateEdidModesCombo(CmbDeskModes, s.Desk.DisplayToken, s.Desk.Width, s.Desk.Height, s.Desk.RefreshRate);
+            PopulateEdidModesCombo(CmbCouchModes, s.Couch.DisplayToken, s.Couch.Width, s.Couch.Height, s.Couch.RefreshRate);
 
-        CmbDeskAudio.SelectedItem = audios.FirstOrDefault(a => string.Equals(a.Id, s.Desk.AudioDeviceId, StringComparison.OrdinalIgnoreCase))
-            ?? audios.FirstOrDefault(a => !string.IsNullOrWhiteSpace(s.Desk.AudioDeviceName) && a.Name.Contains(s.Desk.AudioDeviceName, StringComparison.OrdinalIgnoreCase));
+            CmbDeskAudio.ItemsSource = audios;
+            CmbCouchAudio.ItemsSource = audios;
 
-        CmbCouchAudio.SelectedItem = audios.FirstOrDefault(a => string.Equals(a.Id, s.Couch.AudioDeviceId, StringComparison.OrdinalIgnoreCase))
-            ?? audios.FirstOrDefault(a => !string.IsNullOrWhiteSpace(s.Couch.AudioDeviceName) && a.Name.Contains(s.Couch.AudioDeviceName, StringComparison.OrdinalIgnoreCase));
+            CmbDeskAudio.SelectedItem = audios.FirstOrDefault(a => string.Equals(a.Id, s.Desk.AudioDeviceId, StringComparison.OrdinalIgnoreCase))
+                ?? audios.FirstOrDefault(a => !string.IsNullOrWhiteSpace(s.Desk.AudioDeviceName) && a.Name.Contains(s.Desk.AudioDeviceName, StringComparison.OrdinalIgnoreCase));
 
-        TxtDeskSavedAudio.Text = string.IsNullOrWhiteSpace(s.Desk.AudioDeviceName) ? "" : $"Saved: {s.Desk.AudioDeviceName}";
-        TxtCouchSavedAudio.Text = string.IsNullOrWhiteSpace(s.Couch.AudioDeviceName) ? "Tip: Turn TV on once so HDMI audio appears in list." : $"Saved: {s.Couch.AudioDeviceName}";
+            CmbCouchAudio.SelectedItem = audios.FirstOrDefault(a => string.Equals(a.Id, s.Couch.AudioDeviceId, StringComparison.OrdinalIgnoreCase))
+                ?? audios.FirstOrDefault(a => !string.IsNullOrWhiteSpace(s.Couch.AudioDeviceName) && a.Name.Contains(s.Couch.AudioDeviceName, StringComparison.OrdinalIgnoreCase));
+
+            TxtDeskSavedAudio.Text = string.IsNullOrWhiteSpace(s.Desk.AudioDeviceName) ? "" : $"Saved: {s.Desk.AudioDeviceName}";
+            TxtCouchSavedAudio.Text = string.IsNullOrWhiteSpace(s.Couch.AudioDeviceName) ? "Tip: Turn TV on once so HDMI EDID & audio appear." : $"Saved: {s.Couch.AudioDeviceName}";
+        }
+        finally
+        {
+            _suppressUiEvents = false;
+        }
+    }
+
+    private void PopulateEdidModesCombo(System.Windows.Controls.ComboBox combo, string token, int curW, int curH, int curHz)
+    {
+        var modes = _orchestrator.Display.GetSupportedModesForDisplay(token);
+        combo.ItemsSource = modes;
+        combo.SelectedItem = modes.FirstOrDefault(m => m.Width == curW && m.Height == curH && Math.Abs(m.RefreshRate - curHz) <= 2)
+                             ?? modes.FirstOrDefault();
     }
 
     private void LoadTvTab()
@@ -231,15 +278,44 @@ public partial class MainWindow : Window
     private void LoadGamesAndTriggersTab()
     {
         var s = _orchestrator.Settings;
+        _suppressUiEvents = true;
+        try
+        {
+            SelectComboByTag(CmbOptimizationPref, s.OptimizationPreference);
+        }
+        finally
+        {
+            _suppressUiEvents = false;
+        }
+
+        ReloadSmartPresetRows();
+        RefreshCustomSnapshotRows();
+        RefreshHardwareOptimizerBanner();
+
+        SelectComboByTag(CmbLauncher, s.Triggers.Launcher);
+        TxtCouchHotkey.Text = s.Triggers.CouchHotkey;
+        TxtDeskHotkey.Text = s.Triggers.DeskHotkey;
+        ChkAutoRevertExit.IsChecked = s.Triggers.AutoRevertOnLauncherExit;
+        ChkControllerChord.IsChecked = s.Triggers.EnableControllerChord;
+        ChkControllerAutoConnect.IsChecked = s.Triggers.AutoSwitchOnControllerConnect;
+        ChkStartMinimized.IsChecked = s.Triggers.StartMinimizedToTray;
+        ChkStartWithWindows.IsChecked = StartupHelper.IsStartupEnabled() || s.Triggers.StartWithWindows;
+    }
+
+    private void ReloadSmartPresetRows()
+    {
+        var disabledSnap = _presetRows.Count > 0
+            ? _presetRows.Where(r => !r.IsEnabled).Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : _orchestrator.Settings.DisabledSmartPresetIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         _presetRows.Clear();
-        foreach (var status in _orchestrator.GameProfiles.GetSmartPresetStatuses(s))
+        foreach (var status in _orchestrator.GameProfiles.GetSmartPresetStatuses(_orchestrator.Settings))
         {
             _presetRows.Add(new SmartPresetRowViewModel
             {
                 Id = status.Definition.Id,
                 Name = status.Definition.Name,
-                IsEnabled = status.IsEnabled,
+                IsEnabled = !disabledSnap.Contains(status.Definition.Id),
                 UpscalerHint = status.UpscalerHint,
                 InstalledBadge = status.IsInstalled ? "Detected" : "Not Installed",
                 StatusBg = status.IsInstalled
@@ -250,17 +326,6 @@ public partial class MainWindow : Window
                     : new SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184))
             });
         }
-
-        RefreshCustomSnapshotRows();
-
-        SelectComboByTag(CmbLauncher, s.Triggers.Launcher);
-        TxtCouchHotkey.Text = s.Triggers.CouchHotkey;
-        TxtDeskHotkey.Text = s.Triggers.DeskHotkey;
-        ChkAutoRevertExit.IsChecked = s.Triggers.AutoRevertOnLauncherExit;
-        ChkControllerChord.IsChecked = s.Triggers.EnableControllerChord;
-        ChkControllerAutoConnect.IsChecked = s.Triggers.AutoSwitchOnControllerConnect;
-        ChkStartMinimized.IsChecked = s.Triggers.StartMinimizedToTray;
-        ChkStartWithWindows.IsChecked = StartupHelper.IsStartupEnabled() || s.Triggers.StartWithWindows;
     }
 
     private void RefreshCustomSnapshotRows()
@@ -300,28 +365,101 @@ public partial class MainWindow : Window
     private void RefreshHardware_Click(object sender, RoutedEventArgs e)
     {
         RefreshHardwareDropdowns();
-        _orchestrator.Log("Refreshed connected displays and audio playback devices.");
+        _orchestrator.Log("Refreshed connected displays, EDID modes, and audio playback devices.");
     }
 
     private void CmbDeskDisplay_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (CmbDeskDisplay.SelectedItem is DisplayTargetItem item)
-            TxtDeskToken.Text = item.Token;
+        if (_suppressUiEvents || CmbDeskDisplay.SelectedItem is not DisplayTargetItem item) return;
+        TxtDeskToken.Text = item.Token;
+        _suppressUiEvents = true;
+        try
+        {
+            PopulateEdidModesCombo(CmbDeskModes, item.Token, item.NativeWidth, item.NativeHeight, item.NativeHz);
+            if (item.NativeWidth > 0)
+            {
+                TxtDeskWidth.Text = item.NativeWidth.ToString();
+                TxtDeskHeight.Text = item.NativeHeight.ToString();
+                TxtDeskHz.Text = item.NativeHz.ToString();
+            }
+        }
+        finally { _suppressUiEvents = false; }
     }
 
     private void CmbCouchDisplay_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (CmbCouchDisplay.SelectedItem is DisplayTargetItem item)
-            TxtCouchToken.Text = item.Token;
+        if (_suppressUiEvents || CmbCouchDisplay.SelectedItem is not DisplayTargetItem item) return;
+        TxtCouchToken.Text = item.Token;
+        _suppressUiEvents = true;
+        try
+        {
+            PopulateEdidModesCombo(CmbCouchModes, item.Token, item.NativeWidth, item.NativeHeight, item.NativeHz);
+            if (item.NativeWidth > 0)
+            {
+                TxtCouchWidth.Text = item.NativeWidth.ToString();
+                TxtCouchHeight.Text = item.NativeHeight.ToString();
+                TxtCouchHz.Text = item.NativeHz.ToString();
+            }
+        }
+        finally { _suppressUiEvents = false; }
+    }
+
+    private void CmbDeskModes_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents || CmbDeskModes.SelectedItem is not DisplayResolutionMode mode) return;
+        TxtDeskWidth.Text = mode.Width.ToString();
+        TxtDeskHeight.Text = mode.Height.ToString();
+        TxtDeskHz.Text = mode.RefreshRate.ToString();
+    }
+
+    private void CmbCouchModes_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents || CmbCouchModes.SelectedItem is not DisplayResolutionMode mode) return;
+        TxtCouchWidth.Text = mode.Width.ToString();
+        TxtCouchHeight.Text = mode.Height.ToString();
+        TxtCouchHz.Text = mode.RefreshRate.ToString();
+    }
+
+    private void AutoDetectDeskNative_Click(object sender, RoutedEventArgs e)
+    {
+        var modes = _orchestrator.Display.GetSupportedModesForDisplay(TxtDeskToken.Text.Trim());
+        var best = modes.FirstOrDefault(m => m.IsNative) ?? modes.FirstOrDefault();
+        if (best != null)
+        {
+            TxtDeskWidth.Text = best.Width.ToString();
+            TxtDeskHeight.Text = best.Height.ToString();
+            TxtDeskHz.Text = best.RefreshRate.ToString();
+        }
+    }
+
+    private void AutoDetectCouchNative_Click(object sender, RoutedEventArgs e)
+    {
+        var modes = _orchestrator.Display.GetSupportedModesForDisplay(TxtCouchToken.Text.Trim());
+        var best = modes.FirstOrDefault(m => m.IsNative) ?? modes.FirstOrDefault();
+        if (best != null)
+        {
+            TxtCouchWidth.Text = best.Width.ToString();
+            TxtCouchHeight.Text = best.Height.ToString();
+            TxtCouchHz.Text = best.RefreshRate.ToString();
+        }
     }
 
     private void PresetDesk1080_Click(object sender, RoutedEventArgs e) { TxtDeskWidth.Text = "1920"; TxtDeskHeight.Text = "1080"; }
     private void PresetDesk1440_Click(object sender, RoutedEventArgs e) { TxtDeskWidth.Text = "2560"; TxtDeskHeight.Text = "1440"; }
     private void PresetDesk4K_Click(object sender, RoutedEventArgs e) { TxtDeskWidth.Text = "3840"; TxtDeskHeight.Text = "2160"; }
 
+    private void PresetCouch1080_Click(object sender, RoutedEventArgs e) { TxtCouchWidth.Text = "1920"; TxtCouchHeight.Text = "1080"; TxtCouchHz.Text = "60"; }
+    private void PresetCouch1440_Click(object sender, RoutedEventArgs e) { TxtCouchWidth.Text = "2560"; TxtCouchHeight.Text = "1440"; TxtCouchHz.Text = "120"; }
     private void PresetCouch4K60_Click(object sender, RoutedEventArgs e) { TxtCouchWidth.Text = "3840"; TxtCouchHeight.Text = "2160"; TxtCouchHz.Text = "60"; }
     private void PresetCouch4K120_Click(object sender, RoutedEventArgs e) { TxtCouchWidth.Text = "3840"; TxtCouchHeight.Text = "2160"; TxtCouchHz.Text = "120"; }
-    private void PresetCouch1080_Click(object sender, RoutedEventArgs e) { TxtCouchWidth.Text = "1920"; TxtCouchHeight.Text = "1080"; TxtCouchHz.Text = "60"; }
+
+    private void CmbOptimizationPref_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents) return;
+        _orchestrator.Settings.OptimizationPreference = GetSelectedTag(CmbOptimizationPref, "Auto");
+        RefreshHardwareOptimizerBanner();
+        ReloadSmartPresetRows();
+    }
 
     private void SaveDisplaysAndAudio_Click(object sender, RoutedEventArgs e)
     {
@@ -353,8 +491,9 @@ public partial class MainWindow : Window
 
         s.Save();
         RefreshHardwareDropdowns();
+        ReloadSmartPresetRows();
         RefreshDashboardSummaries();
-        _orchestrator.Log("Saved Display & Audio profiles.");
+        _orchestrator.Log("Saved Display & Audio profiles and updated Smart Game Optimization targets.");
     }
 
     private async void BtnScanTv_Click(object sender, RoutedEventArgs e)
@@ -546,6 +685,7 @@ public partial class MainWindow : Window
     {
         var s = _orchestrator.Settings;
 
+        s.OptimizationPreference = GetSelectedTag(CmbOptimizationPref, "Auto");
         s.DisabledSmartPresetIds = _presetRows
             .Where(r => !r.IsEnabled)
             .Select(r => r.Id)
@@ -570,7 +710,7 @@ public partial class MainWindow : Window
         s.Save();
         _orchestrator.ReloadTriggerBindings();
         RefreshDashboardSummaries();
-        _orchestrator.Log("Saved Game Profiles, Hotkeys & Controller settings.");
+        _orchestrator.Log("Saved Hardware Optimization Strategy, Game Profiles & Triggers.");
     }
 
     private static void SelectComboByTag(System.Windows.Controls.ComboBox combo, string tagValue)

@@ -110,7 +110,9 @@ public sealed class ModeOrchestrator : IDisposable
                 Settings.Couch.RefreshRate,
                 isExternalFallback: true);
 
-            Log(displayOk ? "TV display & 4K mode locked." : "Display topology command returned non-zero; applied best available resolution.");
+            Log(displayOk
+                ? $"TV display locked at {Settings.Couch.Width}x{Settings.Couch.Height} @ {Settings.Couch.RefreshRate}Hz."
+                : "Display topology command returned non-zero; applied best available resolution.");
 
             bool audioOk = Audio.SetDefaultPlaybackDevice(Settings.Couch.AudioDeviceId, Settings.Couch.AudioDeviceName);
             if (!audioOk)

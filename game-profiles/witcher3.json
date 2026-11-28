@@ -1,0 +1,21 @@
+{
+  "id": "witcher3",
+  "name": "The Witcher 3: Wild Hunt",
+  "configPath": "%USERPROFILE%\\Documents\\The Witcher 3\\dx12user.settings",
+  "format": "regex",
+  "processNames": ["witcher3"],
+  "adaptiveRules": [
+    { "pattern": "Resolution=\"\\d+x\\d+\"", "replacement": "Resolution=\"{TARGET_WIDTH}x{TARGET_HEIGHT}\"" },
+    { "allowRayTracing": false, "pattern": "EnableRt=true", "replacement": "EnableRt=false" },
+
+    { "renderTiers": ["NativeUltra"], "pattern": "AAUpscaling=\\d+", "replacement": "AAUpscaling=0" },
+
+    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale", "BalancedUpscale", "PerformanceUpscale"], "pattern": "AAUpscaling=\\d+", "replacement": "AAUpscaling=1" },
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale", "BalancedUpscale", "PerformanceUpscale"], "pattern": "AAUpscaling=\\d+", "replacement": "AAUpscaling=2" },
+    { "gpuVendor": "INTEL", "renderTiers": ["QualityUpscale", "BalancedUpscale", "PerformanceUpscale"], "pattern": "AAUpscaling=\\d+", "replacement": "AAUpscaling=3" },
+
+    { "renderTiers": ["QualityUpscale"], "pattern": "AAUpscalingQuality=\\d+", "replacement": "AAUpscalingQuality=0" },
+    { "renderTiers": ["BalancedUpscale"], "pattern": "AAUpscalingQuality=\\d+", "replacement": "AAUpscalingQuality=1" },
+    { "renderTiers": ["PerformanceUpscale"], "pattern": "AAUpscalingQuality=\\d+", "replacement": "AAUpscalingQuality=2" }
+  ]
+}

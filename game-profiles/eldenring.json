@@ -1,0 +1,19 @@
+{
+  "id": "eldenring",
+  "name": "Elden Ring",
+  "configPath": "%APPDATA%\\EldenRing\\*\\GraphicsConfig.xml",
+  "format": "regex",
+  "processNames": ["eldenring"],
+  "adaptiveRules": [
+    { "pattern": "<Resolution-WindowScreenWidth>\\d+</Resolution-WindowScreenWidth>", "replacement": "<Resolution-WindowScreenWidth>{TARGET_WIDTH}</Resolution-WindowScreenWidth>" },
+    { "pattern": "<Resolution-WindowScreenHeight>\\d+</Resolution-WindowScreenHeight>", "replacement": "<Resolution-WindowScreenHeight>{TARGET_HEIGHT}</Resolution-WindowScreenHeight>" },
+    { "pattern": "<Resolution-FullScreenWidth>\\d+</Resolution-FullScreenWidth>", "replacement": "<Resolution-FullScreenWidth>{TARGET_WIDTH}</Resolution-FullScreenWidth>" },
+    { "pattern": "<Resolution-FullScreenHeight>\\d+</Resolution-FullScreenHeight>", "replacement": "<Resolution-FullScreenHeight>{TARGET_HEIGHT}</Resolution-FullScreenHeight>" },
+    { "allowRayTracing": false, "pattern": "<RaytracingQuality>\\w+</RaytracingQuality>", "replacement": "<RaytracingQuality>OFF</RaytracingQuality>" },
+    { "textureTiers": ["Ultra"], "pattern": "<TextureQuality>\\w+</TextureQuality>", "replacement": "<TextureQuality>MAX</TextureQuality>" },
+    { "textureTiers": ["High"], "pattern": "<TextureQuality>\\w+</TextureQuality>", "replacement": "<TextureQuality>HIGH</TextureQuality>" },
+    { "textureTiers": ["Medium", "Low"], "pattern": "<TextureQuality>\\w+</TextureQuality>", "replacement": "<TextureQuality>MEDIUM</TextureQuality>" },
+    { "renderTiers": ["PerformanceUpscale"], "pattern": "<ShadowQuality>\\w+</ShadowQuality>", "replacement": "<ShadowQuality>MEDIUM</ShadowQuality>" },
+    { "renderTiers": ["NativeUltra", "QualityUpscale"], "pattern": "<ShadowQuality>\\w+</ShadowQuality>", "replacement": "<ShadowQuality>HIGH</ShadowQuality>" }
+  ]
+}

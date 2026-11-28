@@ -19,6 +19,11 @@ public class GameProfileDefinition
     [JsonPropertyName("processNames")]
     public List<string> ProcessNames { get; set; } = new();
 
+    // Adaptive hardware/resolution rules applied on both Desk and Couch based on target screen + hardware
+    [JsonPropertyName("adaptiveRules")]
+    public List<ProfilePatchRule> AdaptiveRules { get; set; } = new();
+
+    // Mode-specific rules (e.g. Headphones vs TV Speakers, or backward-compatible explicit overrides)
     [JsonPropertyName("deskRules")]
     public List<ProfilePatchRule> DeskRules { get; set; } = new();
 
@@ -30,6 +35,27 @@ public class ProfilePatchRule
 {
     [JsonPropertyName("gpuVendor")]
     public string? GpuVendor { get; set; } // null = Any, "AMD", "NVIDIA", "INTEL"
+
+    [JsonPropertyName("renderTiers")]
+    public List<string>? RenderTiers { get; set; } // "NativeUltra", "QualityUpscale", "BalancedUpscale", "PerformanceUpscale"
+
+    [JsonPropertyName("textureTiers")]
+    public List<string>? TextureTiers { get; set; } // "Ultra", "High", "Medium", "Low"
+
+    [JsonPropertyName("cpuTiers")]
+    public List<string>? CpuTiers { get; set; } // "High", "Mid", "Low"
+
+    [JsonPropertyName("allowRayTracing")]
+    public bool? AllowRayTracing { get; set; }
+
+    [JsonPropertyName("minVramGb")]
+    public int? MinVramGb { get; set; }
+
+    [JsonPropertyName("maxVramGb")]
+    public int? MaxVramGb { get; set; }
+
+    [JsonPropertyName("minRamGb")]
+    public int? MinRamGb { get; set; }
 
     // Regex mode
     [JsonPropertyName("pattern")]

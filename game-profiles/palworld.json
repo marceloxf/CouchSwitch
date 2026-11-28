@@ -1,0 +1,22 @@
+{
+  "id": "palworld",
+  "name": "Palworld",
+  "configPath": "%LOCALAPPDATA%\\Pal\\Saved\\Config\\Windows\\GameUserSettings.ini",
+  "format": "regex",
+  "processNames": ["Palworld-Win64-Shipping"],
+  "adaptiveRules": [
+    { "pattern": "ResolutionSizeX=\\d+", "replacement": "ResolutionSizeX={TARGET_WIDTH}" },
+    { "pattern": "ResolutionSizeY=\\d+", "replacement": "ResolutionSizeY={TARGET_HEIGHT}" },
+    { "pattern": "LastUserConfirmedResolutionSizeX=\\d+", "replacement": "LastUserConfirmedResolutionSizeX={TARGET_WIDTH}" },
+    { "pattern": "LastUserConfirmedResolutionSizeY=\\d+", "replacement": "LastUserConfirmedResolutionSizeY={TARGET_HEIGHT}" },
+
+    { "renderTiers": ["NativeUltra"], "pattern": "DLSSMode=\\w+", "replacement": "DLSSMode=Off" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale"], "pattern": "DLSSMode=\\w+", "replacement": "DLSSMode=Quality" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["BalancedUpscale"], "pattern": "DLSSMode=\\w+", "replacement": "DLSSMode=Balanced" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["PerformanceUpscale"], "pattern": "DLSSMode=\\w+", "replacement": "DLSSMode=Performance" },
+
+    { "textureTiers": ["Ultra"], "pattern": "sg\\.TextureQuality=\\d+", "replacement": "sg.TextureQuality=3" },
+    { "textureTiers": ["High"], "pattern": "sg\\.TextureQuality=\\d+", "replacement": "sg.TextureQuality=2" },
+    { "textureTiers": ["Medium", "Low"], "pattern": "sg\\.TextureQuality=\\d+", "replacement": "sg.TextureQuality=1" }
+  ]
+}

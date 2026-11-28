@@ -1,0 +1,23 @@
+{
+  "id": "bg3",
+  "name": "Baldur's Gate 3",
+  "configPath": "%LOCALAPPDATA%\\Larian Studios\\Baldur's Gate 3\\graphicSettings.lsx",
+  "format": "regex",
+  "processNames": ["bg3", "bg3_dx11"],
+  "adaptiveRules": [
+    { "pattern": "(\"ScreenWidth\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}{TARGET_WIDTH}${2}" },
+    { "pattern": "(\"ScreenHeight\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}{TARGET_HEIGHT}${2}" },
+    { "pattern": "(\"RefreshRate\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}{TARGET_HZ}${2}" },
+
+    { "renderTiers": ["NativeUltra"], "pattern": "(\"DLSS\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}0${2}" },
+    { "renderTiers": ["NativeUltra"], "pattern": "(\"FSR2\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}0${2}" },
+
+    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale"], "pattern": "(\"DLSS\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}1${2}" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["BalancedUpscale"], "pattern": "(\"DLSS\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}2${2}" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["PerformanceUpscale"], "pattern": "(\"DLSS\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}3${2}" },
+
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "pattern": "(\"FSR2\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}1${2}" },
+    { "gpuVendor": "AMD", "renderTiers": ["BalancedUpscale"], "pattern": "(\"FSR2\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}2${2}" },
+    { "gpuVendor": "AMD", "renderTiers": ["PerformanceUpscale"], "pattern": "(\"FSR2\"[\\s\\S]{1,120}?value=\")\\d+(\")", "replacement": "${1}3${2}" }
+  ]
+}

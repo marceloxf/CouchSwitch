@@ -4,20 +4,21 @@
   "configPath": "%USERPROFILE%\\Documents\\My Games\\FINAL FANTASY XVI\\Steam\\*\\config.xml",
   "format": "regex",
   "processNames": ["ffxvi"],
-  "deskRules": [
-    { "pattern": "<width_ v=\"\\d+\"\\/>", "replacement": "<width_ v=\"{DESK_WIDTH}\"/>" },
-    { "pattern": "<height_ v=\"\\d+\"\\/>", "replacement": "<height_ v=\"{DESK_HEIGHT}\"/>" },
-    { "pattern": "<refreshRateNumerator_ v=\"\\d+\"\\/>", "replacement": "<refreshRateNumerator_ v=\"{DESK_HZ}\"/>" },
-    { "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"0\"/>" }
-  ],
-  "couchRules": [
-    { "pattern": "<width_ v=\"\\d+\"\\/>", "replacement": "<width_ v=\"{COUCH_WIDTH}\"/>" },
-    { "pattern": "<height_ v=\"\\d+\"\\/>", "replacement": "<height_ v=\"{COUCH_HEIGHT}\"/>" },
-    { "pattern": "<refreshRateNumerator_ v=\"\\d+\"\\/>", "replacement": "<refreshRateNumerator_ v=\"{COUCH_HZ}\"/>" },
-    { "gpuVendor": "AMD", "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"5\"/>" },
-    { "gpuVendor": "AMD", "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"1\"/>" },
-    { "gpuVendor": "NVIDIA", "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"2\"/>" },
-    { "gpuVendor": "INTEL", "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"5\"/>" },
-    { "gpuVendor": "INTEL", "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"1\"/>" }
+  "adaptiveRules": [
+    { "pattern": "<width_ v=\"\\d+\"\\/>", "replacement": "<width_ v=\"{TARGET_WIDTH}\"/>" },
+    { "pattern": "<height_ v=\"\\d+\"\\/>", "replacement": "<height_ v=\"{TARGET_HEIGHT}\"/>" },
+    { "pattern": "<refreshRateNumerator_ v=\"\\d+\"\\/>", "replacement": "<refreshRateNumerator_ v=\"{TARGET_HZ}\"/>" },
+
+    { "renderTiers": ["NativeUltra"], "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"0\"/>" },
+
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"5\"/>" },
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"1\"/>" },
+    { "gpuVendor": "AMD", "renderTiers": ["BalancedUpscale"], "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"5\"/>" },
+    { "gpuVendor": "AMD", "renderTiers": ["BalancedUpscale"], "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"2\"/>" },
+    { "gpuVendor": "AMD", "renderTiers": ["PerformanceUpscale"], "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"5\"/>" },
+    { "gpuVendor": "AMD", "renderTiers": ["PerformanceUpscale"], "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"3\"/>" },
+
+    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale", "BalancedUpscale", "PerformanceUpscale"], "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"2\"/>" },
+    { "gpuVendor": "INTEL", "renderTiers": ["QualityUpscale", "BalancedUpscale", "PerformanceUpscale"], "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"5\"/>" }
   ]
 }

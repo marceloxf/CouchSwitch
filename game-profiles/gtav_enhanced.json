@@ -4,21 +4,27 @@
   "configPath": "%USERPROFILE%\\Documents\\Rockstar Games\\GTAV Enhanced\\settings.xml",
   "format": "regex",
   "processNames": ["GTA5_Enhanced", "GTA5"],
-  "deskRules": [
-    { "pattern": "<ScreenWidth value=\"\\d+\" />", "replacement": "<ScreenWidth value=\"{DESK_WIDTH}\" />" },
-    { "pattern": "<ScreenHeight value=\"\\d+\" />", "replacement": "<ScreenHeight value=\"{DESK_HEIGHT}\" />" },
-    { "pattern": "<RefreshRate value=\"\\d+\" />", "replacement": "<RefreshRate value=\"{DESK_HZ}\" />" },
-    { "pattern": "<AAType value=\"\\d+\" />", "replacement": "<AAType value=\"2\" />" },
-    { "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"0\" />" }
-  ],
-  "couchRules": [
-    { "pattern": "<ScreenWidth value=\"\\d+\" />", "replacement": "<ScreenWidth value=\"{COUCH_WIDTH}\" />" },
-    { "pattern": "<ScreenHeight value=\"\\d+\" />", "replacement": "<ScreenHeight value=\"{COUCH_HEIGHT}\" />" },
-    { "pattern": "<RefreshRate value=\"\\d+\" />", "replacement": "<RefreshRate value=\"{COUCH_HZ}\" />" },
-    { "gpuVendor": "AMD", "pattern": "<AAType value=\"\\d+\" />", "replacement": "<AAType value=\"5\" />" },
-    { "gpuVendor": "AMD", "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"2\" />" },
-    { "gpuVendor": "AMD", "pattern": "<fsr3Quality value=\"\\d+\" />", "replacement": "<fsr3Quality value=\"2\" />" },
-    { "gpuVendor": "NVIDIA", "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"1\" />" },
-    { "gpuVendor": "NVIDIA", "pattern": "<dlssQuality value=\"\\d+\" />", "replacement": "<dlssQuality value=\"2\" />" }
+  "adaptiveRules": [
+    { "pattern": "<ScreenWidth value=\"\\d+\" />", "replacement": "<ScreenWidth value=\"{TARGET_WIDTH}\" />" },
+    { "pattern": "<ScreenHeight value=\"\\d+\" />", "replacement": "<ScreenHeight value=\"{TARGET_HEIGHT}\" />" },
+    { "pattern": "<RefreshRate value=\"\\d+\" />", "replacement": "<RefreshRate value=\"{TARGET_HZ}\" />" },
+
+    { "renderTiers": ["NativeUltra"], "pattern": "<AAType value=\"\\d+\" />", "replacement": "<AAType value=\"2\" />" },
+    { "renderTiers": ["NativeUltra"], "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"0\" />" },
+
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "pattern": "<AAType value=\"\\d+\" />", "replacement": "<AAType value=\"5\" />" },
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"2\" />" },
+    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "pattern": "<fsr3Quality value=\"\\d+\" />", "replacement": "<fsr3Quality value=\"2\" />" },
+    { "gpuVendor": "AMD", "renderTiers": ["BalancedUpscale"], "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"2\" />" },
+    { "gpuVendor": "AMD", "renderTiers": ["BalancedUpscale"], "pattern": "<fsr3Quality value=\"\\d+\" />", "replacement": "<fsr3Quality value=\"3\" />" },
+    { "gpuVendor": "AMD", "renderTiers": ["PerformanceUpscale"], "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"2\" />" },
+    { "gpuVendor": "AMD", "renderTiers": ["PerformanceUpscale"], "pattern": "<fsr3Quality value=\"\\d+\" />", "replacement": "<fsr3Quality value=\"4\" />" },
+
+    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale"], "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"1\" />" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale"], "pattern": "<dlssQuality value=\"\\d+\" />", "replacement": "<dlssQuality value=\"2\" />" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["BalancedUpscale"], "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"1\" />" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["BalancedUpscale"], "pattern": "<dlssQuality value=\"\\d+\" />", "replacement": "<dlssQuality value=\"3\" />" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["PerformanceUpscale"], "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"1\" />" },
+    { "gpuVendor": "NVIDIA", "renderTiers": ["PerformanceUpscale"], "pattern": "<dlssQuality value=\"\\d+\" />", "replacement": "<dlssQuality value=\"4\" />" }
   ]
 }

@@ -42,8 +42,9 @@ jobs:
       - name: Bundle Game Profiles & Docs
         shell: pwsh
         run: |
-          Copy-Item -Path "game-profiles" -Destination "publish/CouchSwitch/game-profiles" -Recurse
-          Copy-Item -Path "README.md","LICENSE" -Destination "publish/CouchSwitch/"
+          New-Item -ItemType Directory -Path "publish/CouchSwitch/game-profiles" -Force | Out-Null
+          Copy-Item -Path "game-profiles/*" -Destination "publish/CouchSwitch/game-profiles/" -Recurse -Force
+          Copy-Item -Path "README.md","LICENSE" -Destination "publish/CouchSwitch/" -Force
           Compress-Archive -Path "publish/CouchSwitch/*" -DestinationPath "CouchSwitch-win-x64-portable.zip" -Force
 
       - name: Upload Build Artifact
