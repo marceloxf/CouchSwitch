@@ -2,15 +2,26 @@ using System.Runtime.InteropServices;
 
 namespace CouchSwitch.Services;
 
-public record AudioEndpointItem(string Id, string Name, bool IsDefault)
+public record AudioEndpointItem(string Id, string Name, bool IsDefault, bool IsStandby = false)
 {
-    public override string ToString() => IsDefault ? $"{Name} (Current)" : Name;
+    public const string AutoTvHdmiId = "AUTO_TV_HDMI";
+
+    public override string ToString()
+    {
+        if (Id == AutoTvHdmiId) return Name;
+        if (IsDefault) return $"{Name} (Current)";
+        if (IsStandby) return $"{Name} (TV Standby)";
+        return Name;
+    }
 }
 
 public class AudioService
 {
     private enum EDataFlow { eRender = 0, eCapture = 1, eAll = 2 }
     private enum ERole { eConsole = 0, eMultimedia = 1, eCommunications = 2 }
+
+    private const uint DEVICE_STATE_ACTIVE = 0x00000001;
+    private const uint DEVICE_STATE_UNPLUGGED = 0x00000008;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct PROPERTYKEY
@@ -32,31 +43,32 @@ public class AudioService
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
     {
-        int EnumAudioEndpoints(EDataFlow dataFlow, uint dwStateMask, out IMMDeviceCollection ppDevices);
-        int GetDefaultAudioEndpoint(EDataFlow dataFlow, ERole role, out IMMDevice ppEndpoint);
+        [PreserveSig] int EnumAudioEndpoints(EDataFlow dataFlow, uint dwStateMask, out IMMDeviceCollection ppDevices);
+        [PreserveSig] int GetDefaultAudioEndpoint(EDataFlow dataFlow, ERole role, out IMMDevice ppEndpoint);
     }
 
     [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceCollection
     {
-        int GetCount(out uint pcDevices);
-        int Item(uint nDevice, out IMMDevice ppDevice);
+        [PreserveSig] int GetCount(out uint pcDevices);
+        [PreserveSig] int Item(uint nDevice, out IMMDevice ppDevice);
     }
 
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDevice
     {
-        int Activate(ref Guid iid, uint dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
-        int OpenPropertyStore(uint stgmAccess, out IPropertyStore ppProperties);
-        int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
+        [PreserveSig] int Activate(ref Guid iid, uint dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
+        [PreserveSig] int OpenPropertyStore(uint stgmAccess, out IPropertyStore ppProperties);
+        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
+        [PreserveSig] int GetState(out uint pdwState);
     }
 
     [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IPropertyStore
     {
-        int GetCount(out uint cProps);
-        int GetAt(uint iProp, out PROPERTYKEY pkey);
-        int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+        [PreserveSig] int GetCount(out uint cProps);
+        [PreserveSig] int GetAt(uint iProp, out PROPERTYKEY pkey);
+        [PreserveSig] int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
     }
 
     [ComImport, Guid("870AF99C-171D-4F9E-AF0D-E63DF40C2BC9")]
@@ -65,18 +77,18 @@ public class AudioService
     [ComImport, Guid("F8679F50-850A-41CF-9C72-430F290290C8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IPolicyConfig
     {
-        int GetMixFormat(string pszDeviceName, IntPtr ppFormat);
-        int GetDeviceFormat(string pszDeviceName, bool bDefault, IntPtr ppFormat);
-        int ResetDeviceFormat(string pszDeviceName);
-        int SetDeviceFormat(string pszDeviceName, IntPtr pEndpointFormat, IntPtr mixFormat);
-        int GetProcessingPeriod(string pszDeviceName, bool bDefault, IntPtr pmftDefaultPeriod, IntPtr pmftMinimumPeriod);
-        int SetProcessingPeriod(string pszDeviceName, IntPtr pmftPeriod);
-        int GetShareMode(string pszDeviceName, IntPtr pMode);
-        int SetShareMode(string pszDeviceName, IntPtr mode);
-        int GetPropertyValue(string pszDeviceName, bool bFxStore, IntPtr key, IntPtr pv);
-        int SetPropertyValue(string pszDeviceName, bool bFxStore, IntPtr key, IntPtr pv);
-        int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string pszDeviceName, ERole role);
-        int SetEndpointVisibility(string pszDeviceName, bool bVisible);
+        [PreserveSig] int GetMixFormat(string pszDeviceName, IntPtr ppFormat);
+        [PreserveSig] int GetDeviceFormat(string pszDeviceName, bool bDefault, IntPtr ppFormat);
+        [PreserveSig] int ResetDeviceFormat(string pszDeviceName);
+        [PreserveSig] int SetDeviceFormat(string pszDeviceName, IntPtr pEndpointFormat, IntPtr mixFormat);
+        [PreserveSig] int GetProcessingPeriod(string pszDeviceName, bool bDefault, IntPtr pmftDefaultPeriod, IntPtr pmftMinimumPeriod);
+        [PreserveSig] int SetProcessingPeriod(string pszDeviceName, IntPtr pmftPeriod);
+        [PreserveSig] int GetShareMode(string pszDeviceName, IntPtr pMode);
+        [PreserveSig] int SetShareMode(string pszDeviceName, IntPtr mode);
+        [PreserveSig] int GetPropertyValue(string pszDeviceName, bool bFxStore, IntPtr key, IntPtr pv);
+        [PreserveSig] int SetPropertyValue(string pszDeviceName, bool bFxStore, IntPtr key, IntPtr pv);
+        [PreserveSig] int SetDefaultEndpoint([MarshalAs(UnmanagedType.LPWStr)] string pszDeviceName, ERole role);
+        [PreserveSig] int SetEndpointVisibility(string pszDeviceName, bool bVisible);
     }
 
     [DllImport("ole32.dll")]
@@ -88,7 +100,7 @@ public class AudioService
         pid = 14
     };
 
-    public List<AudioEndpointItem> GetPlaybackDevices()
+    public List<AudioEndpointItem> GetPlaybackDevices(bool includeStandby = true)
     {
         var list = new List<AudioEndpointItem>();
         try
@@ -100,7 +112,8 @@ public class AudioService
                 defDev.GetId(out defaultId);
             }
 
-            if (enumerator.EnumAudioEndpoints(EDataFlow.eRender, 0x00000001 /* DEVICE_STATE_ACTIVE */, out var collection) == 0)
+            uint mask = includeStandby ? (DEVICE_STATE_ACTIVE | DEVICE_STATE_UNPLUGGED) : DEVICE_STATE_ACTIVE;
+            if (enumerator.EnumAudioEndpoints(EDataFlow.eRender, mask, out var collection) == 0)
             {
                 collection.GetCount(out uint count);
                 for (uint i = 0; i < count; i++)
@@ -108,6 +121,7 @@ public class AudioService
                     if (collection.Item(i, out var dev) == 0 && dev != null)
                     {
                         dev.GetId(out string id);
+                        dev.GetState(out uint state);
                         string name = id;
                         if (dev.OpenPropertyStore(0, out var store) == 0 && store != null)
                         {
@@ -118,34 +132,81 @@ public class AudioService
                                 PropVariantClear(ref prop);
                             }
                         }
-                        list.Add(new AudioEndpointItem(id, name, string.Equals(id, defaultId, StringComparison.OrdinalIgnoreCase)));
+                        bool isDefault = string.Equals(id, defaultId, StringComparison.OrdinalIgnoreCase);
+                        bool isStandby = state != DEVICE_STATE_ACTIVE;
+                        list.Add(new AudioEndpointItem(id, name, isDefault, isStandby));
                     }
                 }
             }
         }
         catch { }
-        return list;
+
+        return list
+            .OrderBy(d => d.IsStandby)
+            .ThenByDescending(d => d.IsDefault)
+            .ThenBy(d => d.Name)
+            .ToList();
     }
 
-    public bool SetDefaultPlaybackDevice(string? targetId, string? fallbackNameMatch)
+    public (bool Success, string ChosenName) SetDefaultPlaybackDevice(
+        string? targetId,
+        string? fallbackNameMatch,
+        string? tvDisplayNameHint = null,
+        string? avoidDeskAudioId = null)
     {
         try
         {
-            var devices = GetPlaybackDevices();
-            var match = devices.FirstOrDefault(d => !string.IsNullOrWhiteSpace(targetId) && string.Equals(d.Id, targetId, StringComparison.OrdinalIgnoreCase))
-                        ?? devices.FirstOrDefault(d => !string.IsNullOrWhiteSpace(fallbackNameMatch) && d.Name.Contains(fallbackNameMatch, StringComparison.OrdinalIgnoreCase));
+            var activeDevices = GetPlaybackDevices(includeStandby: false);
+            if (activeDevices.Count == 0) return (false, "");
 
-            if (match == null) return false;
+            AudioEndpointItem? match = null;
+
+            bool wantsAutoTv = string.IsNullOrWhiteSpace(targetId) ||
+                               string.Equals(targetId, AudioEndpointItem.AutoTvHdmiId, StringComparison.OrdinalIgnoreCase);
+
+            // Also smart-override if user accidentally left Couch audio identical to Desk headset while a TV HDMI audio endpoint is active
+            bool accidentallySameAsDesk = !string.IsNullOrWhiteSpace(avoidDeskAudioId) &&
+                                          string.Equals(targetId, avoidDeskAudioId, StringComparison.OrdinalIgnoreCase);
+
+            if (!wantsAutoTv && !accidentallySameAsDesk)
+            {
+                match = activeDevices.FirstOrDefault(d => string.Equals(d.Id, targetId, StringComparison.OrdinalIgnoreCase))
+                        ?? activeDevices.FirstOrDefault(d => !string.IsNullOrWhiteSpace(fallbackNameMatch) && d.Name.Contains(fallbackNameMatch, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (match == null && (!string.IsNullOrWhiteSpace(tvDisplayNameHint) || wantsAutoTv || accidentallySameAsDesk))
+            {
+                // Match TV friendly display name first (e.g. "Beyond TV", "LG TV", "SONY")
+                if (!string.IsNullOrWhiteSpace(tvDisplayNameHint))
+                {
+                    match = activeDevices.FirstOrDefault(d => d.Name.Contains(tvDisplayNameHint, StringComparison.OrdinalIgnoreCase));
+                }
+
+                // Otherwise match active HDMI / High Definition Audio TV output (excluding Desk audio ID)
+                match ??= activeDevices.FirstOrDefault(d =>
+                    !string.Equals(d.Id, avoidDeskAudioId, StringComparison.OrdinalIgnoreCase) &&
+                    (d.Name.Contains("TV", StringComparison.OrdinalIgnoreCase) ||
+                     d.Name.Contains("HDMI", StringComparison.OrdinalIgnoreCase) ||
+                     d.Name.Contains("High Definition Audio", StringComparison.OrdinalIgnoreCase)));
+            }
+
+            // Final fallback if user genuinely uses the same speakers for both Desk and Couch
+            if (match == null && !string.IsNullOrWhiteSpace(targetId))
+            {
+                match = activeDevices.FirstOrDefault(d => string.Equals(d.Id, targetId, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (match == null) return (false, "");
 
             var policy = (IPolicyConfig)new PolicyConfigClientComObject();
             policy.SetDefaultEndpoint(match.Id, ERole.eConsole);
             policy.SetDefaultEndpoint(match.Id, ERole.eMultimedia);
             policy.SetDefaultEndpoint(match.Id, ERole.eCommunications);
-            return true;
+            return (true, match.Name);
         }
         catch
         {
-            return false;
+            return (false, "");
         }
     }
 }

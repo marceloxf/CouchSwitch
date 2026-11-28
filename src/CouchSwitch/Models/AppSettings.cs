@@ -61,7 +61,9 @@ public class AppSettings
     {
         Width = 3840,
         Height = 2160,
-        RefreshRate = 60
+        RefreshRate = 60,
+        AudioDeviceId = CouchSwitch.Services.AudioEndpointItem.AutoTvHdmiId,
+        AudioDeviceName = "Auto (Match TV HDMI Audio)"
     };
 
     public SmartTvConfig Tv { get; set; } = new();

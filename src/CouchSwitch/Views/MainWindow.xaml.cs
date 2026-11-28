@@ -218,17 +218,24 @@ public partial class MainWindow : Window
             PopulateEdidModesCombo(CmbDeskModes, s.Desk.DisplayToken, s.Desk.Width, s.Desk.Height, s.Desk.RefreshRate);
             PopulateEdidModesCombo(CmbCouchModes, s.Couch.DisplayToken, s.Couch.Width, s.Couch.Height, s.Couch.RefreshRate);
 
+            var couchAudios = new List<AudioEndpointItem>
+            {
+                new(AudioEndpointItem.AutoTvHdmiId, "Auto (Match TV HDMI Audio)", IsDefault: false)
+            };
+            couchAudios.AddRange(audios);
+
             CmbDeskAudio.ItemsSource = audios;
-            CmbCouchAudio.ItemsSource = audios;
+            CmbCouchAudio.ItemsSource = couchAudios;
 
             CmbDeskAudio.SelectedItem = audios.FirstOrDefault(a => string.Equals(a.Id, s.Desk.AudioDeviceId, StringComparison.OrdinalIgnoreCase))
                 ?? audios.FirstOrDefault(a => !string.IsNullOrWhiteSpace(s.Desk.AudioDeviceName) && a.Name.Contains(s.Desk.AudioDeviceName, StringComparison.OrdinalIgnoreCase));
 
-            CmbCouchAudio.SelectedItem = audios.FirstOrDefault(a => string.Equals(a.Id, s.Couch.AudioDeviceId, StringComparison.OrdinalIgnoreCase))
-                ?? audios.FirstOrDefault(a => !string.IsNullOrWhiteSpace(s.Couch.AudioDeviceName) && a.Name.Contains(s.Couch.AudioDeviceName, StringComparison.OrdinalIgnoreCase));
+            CmbCouchAudio.SelectedItem = couchAudios.FirstOrDefault(a => string.Equals(a.Id, s.Couch.AudioDeviceId, StringComparison.OrdinalIgnoreCase))
+                ?? couchAudios.FirstOrDefault(a => !string.IsNullOrWhiteSpace(s.Couch.AudioDeviceName) && a.Name.Contains(s.Couch.AudioDeviceName, StringComparison.OrdinalIgnoreCase))
+                ?? couchAudios[0];
 
             TxtDeskSavedAudio.Text = string.IsNullOrWhiteSpace(s.Desk.AudioDeviceName) ? "" : $"Saved: {s.Desk.AudioDeviceName}";
-            TxtCouchSavedAudio.Text = string.IsNullOrWhiteSpace(s.Couch.AudioDeviceName) ? "Tip: Turn TV on once so HDMI EDID & audio appear." : $"Saved: {s.Couch.AudioDeviceName}";
+            TxtCouchSavedAudio.Text = string.IsNullOrWhiteSpace(s.Couch.AudioDeviceName) ? "" : $"Saved: {s.Couch.AudioDeviceName}";
         }
         finally
         {
@@ -398,6 +405,16 @@ public partial class MainWindow : Window
                 TxtCouchWidth.Text = item.NativeWidth.ToString();
                 TxtCouchHeight.Text = item.NativeHeight.ToString();
                 TxtCouchHz.Text = item.NativeHz.ToString();
+            }
+
+            // Auto-select matching TV HDMI audio endpoint (even if currently in Standby!)
+            if (CmbCouchAudio.ItemsSource is IEnumerable<AudioEndpointItem> couchAudios && !string.IsNullOrWhiteSpace(item.FriendlyName))
+            {
+                var matchedAudio = couchAudios.FirstOrDefault(a =>
+                    a.Id != AudioEndpointItem.AutoTvHdmiId &&
+                    a.Name.Contains(item.FriendlyName, StringComparison.OrdinalIgnoreCase));
+                if (matchedAudio != null)
+                    CmbCouchAudio.SelectedItem = matchedAudio;
             }
         }
         finally { _suppressUiEvents = false; }

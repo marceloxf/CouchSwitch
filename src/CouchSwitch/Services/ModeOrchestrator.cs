@@ -53,8 +53,7 @@ public sealed class ModeOrchestrator : IDisposable
 
         SessionWatcher.SessionEnded += () =>
         {
-            if (CurrentMode == OperatingMode.Couch)
-                _ = SwitchToDeskAsync("Launcher & Games Closed");
+            _ = SwitchToDeskAsync("Launcher & Games Closed");
         };
     }
 
@@ -63,6 +62,13 @@ public sealed class ModeOrchestrator : IDisposable
         var (couchOk, deskOk) = Hotkeys.ApplyHotkeys(Settings.Triggers.CouchHotkey, Settings.Triggers.DeskHotkey);
         Log($"Global hotkeys active — Couch: {Settings.Triggers.CouchHotkey} ({(couchOk ? "OK" : "Busy")}), Desk: {Settings.Triggers.DeskHotkey} ({(deskOk ? "OK" : "Busy")}).");
         Controllers.Start(() => Settings.Triggers);
+
+        // If CouchSwitch was launched/restarted while already in Couch Mode (or Big Picture is already open), arm auto-revert!
+        if (CurrentMode == OperatingMode.Couch || SessionWatcherService.IsFrontendOpen(Settings.Triggers.Launcher))
+        {
+            SessionWatcher.StartWatching(Settings.Triggers, GameProfiles.GetAllMonitoredProcessNames());
+            Log("Detected active Couch session on startup — armed automatic Desk Mode revert.");
+        }
     }
 
     public void ReloadTriggerBindings()
@@ -88,6 +94,7 @@ public sealed class ModeOrchestrator : IDisposable
             {
                 Log($"Waking Smart TV ({Settings.Tv.IpAddress}) and selecting {Settings.Tv.HdmiLabel}...");
                 await tv.WakeAndSwitchInputAsync(Settings.Tv);
+                await Task.Delay(2000); // Allow TV HDMI receiver to wake before topology switch
             }
 
             GameProfiles.ApplyAllProfiles(Settings, toCouchMode: true, Log);
@@ -95,7 +102,7 @@ public sealed class ModeOrchestrator : IDisposable
             if (!string.IsNullOrWhiteSpace(Settings.Couch.DisplayToken) && !Display.IsDisplayAvailable(Settings.Couch.DisplayToken))
             {
                 Log($"Waiting for TV HDMI handshake ({Settings.Couch.DisplayToken})...");
-                for (int i = 0; i < 10; i++)
+                for (int i = 0; i < 12; i++)
                 {
                     await Task.Delay(1000);
                     if (Display.IsDisplayAvailable(Settings.Couch.DisplayToken)) break;
@@ -110,24 +117,36 @@ public sealed class ModeOrchestrator : IDisposable
                 Settings.Couch.RefreshRate,
                 isExternalFallback: true);
 
+            var (curW, curH, curHz) = Display.GetCurrentMode();
             Log(displayOk
-                ? $"TV display locked at {Settings.Couch.Width}x{Settings.Couch.Height} @ {Settings.Couch.RefreshRate}Hz."
-                : "Display topology command returned non-zero; applied best available resolution.");
-
-            bool audioOk = Audio.SetDefaultPlaybackDevice(Settings.Couch.AudioDeviceId, Settings.Couch.AudioDeviceName);
-            if (!audioOk)
-            {
-                await Task.Delay(1500);
-                audioOk = Audio.SetDefaultPlaybackDevice(Settings.Couch.AudioDeviceId, Settings.Couch.AudioDeviceName);
-            }
-            Log(audioOk ? $"Audio routed to {Settings.Couch.AudioDeviceName}." : "Audio device unchanged (check Couch audio selection).");
+                ? $"TV display locked at {curW}x{curH} @ {curHz}Hz."
+                : $"Display topology fallback applied ({curW}x{curH} @ {curHz}Hz).");
 
             await tv.ConfirmInputAsync(Settings.Tv);
 
+            // Wait/retry up to 6 seconds for HDMI audio endpoint to transition from Standby to Active
+            bool audioOk = false;
+            string chosenAudio = "";
+            for (int attempt = 0; attempt < 6; attempt++)
+            {
+                (audioOk, chosenAudio) = Audio.SetDefaultPlaybackDevice(
+                    Settings.Couch.AudioDeviceId,
+                    Settings.Couch.AudioDeviceName,
+                    tvDisplayNameHint: Settings.Couch.DisplayName,
+                    avoidDeskAudioId: Settings.Desk.AudioDeviceId);
+
+                if (audioOk) break;
+                await Task.Delay(1000);
+            }
+
+            Log(audioOk
+                ? $"Audio routed to {chosenAudio}."
+                : "Could not locate active TV audio endpoint (verify Couch Audio selection).");
+
+            SetState(OperatingMode.Couch, false, "Couch Mode Active (TV)");
             await SessionWatcher.LaunchCouchFrontendAsync(Settings.Triggers, Log);
             SessionWatcher.StartWatching(Settings.Triggers, GameProfiles.GetAllMonitoredProcessNames());
 
-            SetState(OperatingMode.Couch, false, "Couch Mode Active (TV)");
             Log("Couch Mode ready! Enjoy your console session.");
         }
         catch (Exception ex)
@@ -165,10 +184,20 @@ public sealed class ModeOrchestrator : IDisposable
                 Settings.Desk.RefreshRate,
                 isExternalFallback: false);
 
-            Log(displayOk ? "Desk monitor & refresh rate restored." : "Display topology command returned non-zero.");
+            var (curW, curH, curHz) = Display.GetCurrentMode();
+            Log(displayOk
+                ? $"Desk monitor restored at {curW}x{curH} @ {curHz}Hz."
+                : $"Display topology fallback applied ({curW}x{curH} @ {curHz}Hz).");
 
-            bool audioOk = Audio.SetDefaultPlaybackDevice(Settings.Desk.AudioDeviceId, Settings.Desk.AudioDeviceName);
-            Log(audioOk ? $"Audio restored to {Settings.Desk.AudioDeviceName}." : "Desk audio device unchanged.");
+            bool audioOk = false;
+            string chosenAudio = "";
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                (audioOk, chosenAudio) = Audio.SetDefaultPlaybackDevice(Settings.Desk.AudioDeviceId, Settings.Desk.AudioDeviceName);
+                if (audioOk) break;
+                await Task.Delay(700);
+            }
+            Log(audioOk ? $"Audio restored to {chosenAudio}." : "Desk audio device unchanged.");
 
             GameProfiles.ApplyAllProfiles(Settings, toCouchMode: false, Log);
 
@@ -213,9 +242,17 @@ public sealed class ModeOrchestrator : IDisposable
 
     private OperatingMode DetectInitialMode()
     {
+        if (!string.IsNullOrWhiteSpace(Settings.Couch.DisplayToken) &&
+            Display.IsDisplayCurrentlyActive(Settings.Couch.DisplayToken) &&
+            !Display.IsDisplayCurrentlyActive(Settings.Desk.DisplayToken))
+        {
+            return OperatingMode.Couch;
+        }
+
         int w = Display.GetCurrentWidth();
         if (w > 0 && w == Settings.Couch.Width && Settings.Couch.Width != Settings.Desk.Width)
             return OperatingMode.Couch;
+
         return OperatingMode.Desk;
     }
 

@@ -267,6 +267,9 @@ public class DisplayService
 
         if (!string.IsNullOrWhiteSpace(gdiDevice))
         {
+            int maxHzAtNat = natW > 0 && natH > 0 ? QueryMaxRefreshAtResolution(gdiDevice, natW, natH) : 0;
+            if (maxHzAtNat > natHz) natHz = maxHzAtNat;
+
             var seen = new HashSet<(int W, int H, int Hz)>();
             var dm = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
             for (int idx = 0; EnumDisplaySettings(gdiDevice, idx, ref dm) != 0; idx++)
@@ -274,7 +277,6 @@ public class DisplayService
                 if (dm.dmBitsPerPel < 32 || (dm.dmDisplayFlags & 2) != 0) continue;
                 if (dm.dmPelsWidth < 1280 || dm.dmPelsHeight < 720) continue;
 
-                // Normalize 59Hz -> 60Hz / 119Hz -> 120Hz for cleaner selection if exact pair isn't added yet
                 int normHz = dm.dmDisplayFrequency switch
                 {
                     59 => 60,
@@ -377,6 +379,16 @@ public class DisplayService
             d.DevicePath.Contains(matchToken, StringComparison.OrdinalIgnoreCase));
     }
 
+    public bool IsDisplayCurrentlyActive(string? matchToken)
+    {
+        if (string.IsNullOrWhiteSpace(matchToken)) return false;
+        return GetAvailableDisplays().Any(d =>
+            d.IsCurrentlyActive &&
+            (d.Token.Contains(matchToken, StringComparison.OrdinalIgnoreCase) ||
+             d.FriendlyName.Contains(matchToken, StringComparison.OrdinalIgnoreCase) ||
+             d.DevicePath.Contains(matchToken, StringComparison.OrdinalIgnoreCase)));
+    }
+
     public async Task<bool> SwitchExclusiveAsync(string matchToken, int width, int height, int targetHz, bool isExternalFallback)
     {
         return await Task.Run(() =>
@@ -409,6 +421,7 @@ public class DisplayService
                             single[0].flags = 1; // DISPLAYCONFIG_PATH_ACTIVE
                             single[0].sourceInfo.modeInfoIdx = 0xFFFFFFFF;
                             single[0].targetInfo.modeInfoIdx = 0xFFFFFFFF;
+                            single[0].targetInfo.refreshRate = new RATIONAL { Numerator = (uint)Math.Max(24, targetHz), Denominator = 1 };
 
                             rc = SetDisplayConfig(1, single, 0, IntPtr.Zero, 0x000006A0);
                             if (rc != 0) rc = SetDisplayConfig(1, single, 0, IntPtr.Zero, 0x000004A0);
@@ -423,20 +436,40 @@ public class DisplayService
                 rc = SetDisplayConfig(0, null, 0, IntPtr.Zero, isExternalFallback ? 0x00000088u : 0x00000081u);
             }
 
-            for (int attempt = 0; attempt < 4; attempt++)
+            // Wait for HDMI/DisplayPort link training & apply exact resolution AND refresh rate (e.g. 300Hz, not 59Hz!)
+            for (int attempt = 0; attempt < 6; attempt++)
             {
-                Thread.Sleep(1000);
-                int resRc = ApplyResolution(width, height, targetHz);
-                if (resRc == 0 && GetCurrentWidth() == width) break;
+                Thread.Sleep(900);
+                ApplyResolution(width, height, targetHz);
+                if (IsResolutionAndRefreshLocked(width, height, targetHz))
+                {
+                    // Re-verify once more after 800ms in case DisplayPort HPD pulse tried to revert back to 60Hz
+                    Thread.Sleep(800);
+                    if (!IsResolutionAndRefreshLocked(width, height, targetHz))
+                        ApplyResolution(width, height, targetHz);
+                    break;
+                }
             }
             return rc == 0;
         });
     }
 
-    public int GetCurrentWidth()
+    public (int Width, int Height, int RefreshRate) GetCurrentMode()
     {
         var cur = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
-        return EnumDisplaySettings(null, -1, ref cur) != 0 ? cur.dmPelsWidth : 0;
+        return EnumDisplaySettings(null, -1, ref cur) != 0
+            ? (cur.dmPelsWidth, cur.dmPelsHeight, cur.dmDisplayFrequency)
+            : (0, 0, 0);
+    }
+
+    public int GetCurrentWidth() => GetCurrentMode().Width;
+
+    private bool IsResolutionAndRefreshLocked(int width, int height, int targetHz)
+    {
+        var (curW, curH, curHz) = GetCurrentMode();
+        if (curW != width || curH != height) return false;
+        // Allow 1-2Hz fractional tolerance (e.g. 59Hz for 60Hz, 119Hz for 120Hz, 299/300Hz for 300Hz)
+        return Math.Abs(curHz - targetHz) <= 2;
     }
 
     public int ApplyResolution(int width, int height, int targetHz)
@@ -464,19 +497,15 @@ public class DisplayService
         if (found)
         {
             best.dmFields = 0x040000 | 0x080000 | 0x100000 | 0x400000;
+            // Apply dynamically AND persist to registry (0x01 = CDS_UPDATEREGISTRY)
             int r = ChangeDisplaySettingsEx(null, ref best, IntPtr.Zero, 0x01, IntPtr.Zero);
-            if (r != 0) r = ChangeDisplaySettingsEx(null, ref best, IntPtr.Zero, 0x00, IntPtr.Zero);
+            if (!IsResolutionAndRefreshLocked(width, height, best.dmDisplayFrequency))
+            {
+                r = ChangeDisplaySettingsEx(null, ref best, IntPtr.Zero, 0x00, IntPtr.Zero);
+            }
             return r;
         }
 
-        if (EnumDisplaySettings(null, -1, ref probe) != 0)
-        {
-            probe.dmPelsWidth = width;
-            probe.dmPelsHeight = height;
-            probe.dmDisplayFrequency = targetHz;
-            probe.dmFields = 0x080000 | 0x100000 | 0x400000;
-            return ChangeDisplaySettingsEx(null, ref probe, IntPtr.Zero, 0x00, IntPtr.Zero);
-        }
         return -2;
     }
 

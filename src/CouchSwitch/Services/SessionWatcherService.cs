@@ -11,11 +11,29 @@ public sealed class SessionWatcherService : IDisposable
 {
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
     [DllImport("user32.dll")]
     private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
@@ -39,6 +57,7 @@ public sealed class SessionWatcherService : IDisposable
             string? exe = ResolvePlaynitePath(triggers.PlaynitePath);
             if (!string.IsNullOrWhiteSpace(exe) && File.Exists(exe))
             {
+                await Task.Delay(1200);
                 log?.Invoke("Launching Playnite Fullscreen...");
                 string args = exe.EndsWith("Playnite.FullscreenApp.exe", StringComparison.OrdinalIgnoreCase) ? "" : "--startfullscreen";
                 Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = true });
@@ -53,8 +72,13 @@ public sealed class SessionWatcherService : IDisposable
         // Default: Steam Big Picture
         if (FindBigPictureWindows().Count > 0)
         {
-            log?.Invoke("Refreshing existing Steam Big Picture window onto TV display...");
+            log?.Invoke("Closing misplaced Steam Big Picture window before re-opening on TV...");
             CloseCouchFrontend();
+            await Task.Delay(1800);
+        }
+        else
+        {
+            // Give Windows DWM & Steam SDL 1.5s to register the new primary TV display (WM_DISPLAYCHANGE)
             await Task.Delay(1500);
         }
 
@@ -64,6 +88,15 @@ public sealed class SessionWatcherService : IDisposable
 
     public void CloseCouchFrontend()
     {
+        try
+        {
+            if (FindBigPictureWindows().Count > 0)
+            {
+                Process.Start(new ProcessStartInfo("steam://close/bigpicture") { UseShellExecute = true });
+            }
+        }
+        catch { }
+
         foreach (IntPtr hwnd in FindBigPictureWindows())
         {
             PostMessage(hwnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
@@ -103,7 +136,7 @@ public sealed class SessionWatcherService : IDisposable
         try
         {
             bool seenActive = false;
-            for (int i = 0; i < 35 && !ct.IsCancellationRequested; i++)
+            for (int i = 0; i < 40 && !ct.IsCancellationRequested; i++)
             {
                 if (IsFrontendOpen(launcher))
                 {
@@ -140,7 +173,7 @@ public sealed class SessionWatcherService : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    private static bool IsFrontendOpen(string launcher)
+    public static bool IsFrontendOpen(string launcher)
     {
         if (string.Equals(launcher, "Playnite", StringComparison.OrdinalIgnoreCase))
         {
@@ -153,15 +186,34 @@ public sealed class SessionWatcherService : IDisposable
     private static List<IntPtr> FindBigPictureWindows()
     {
         var handles = new List<IntPtr>();
+        var steamPids = new HashSet<uint>();
+        try
+        {
+            foreach (var p in Process.GetProcessesByName("steamwebhelper"))
+                steamPids.Add((uint)p.Id);
+            foreach (var p in Process.GetProcessesByName("steam"))
+                steamPids.Add((uint)p.Id);
+        }
+        catch { }
+
+        if (steamPids.Count == 0) return handles;
+
         EnumWindows((hWnd, _) =>
         {
-            if (!IsWindowVisible(hWnd)) return true;
+            if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) return true;
+
+            GetWindowThreadProcessId(hWnd, out uint pid);
+            if (!steamPids.Contains(pid)) return true;
+
             var sb = new StringBuilder(256);
             if (GetWindowText(hWnd, sb, sb.Capacity) > 0)
             {
                 string title = sb.ToString();
                 if (title.Contains("Big Picture", StringComparison.OrdinalIgnoreCase))
-                    handles.Add(hWnd);
+                {
+                    if (GetWindowRect(hWnd, out RECT r) && (r.Right - r.Left) >= 640 && (r.Bottom - r.Top) >= 480)
+                        handles.Add(hWnd);
+                }
             }
             return true;
         }, IntPtr.Zero);
