@@ -42,7 +42,7 @@ public partial class App : System.Windows.Application
         _tray.SwitchToDeskRequested += () => _ = _orchestrator.SwitchToDeskAsync("System Tray");
         _tray.ExitApplicationRequested += () => Dispatcher.Invoke(ExitCleanly);
 
-        _mainWindow = new MainWindow(_orchestrator);
+        _mainWindow = new MainWindow(_orchestrator, _tray.WindowIconSource);
         _orchestrator.StartBackgroundServices();
 
         bool startMinimized = e.Args.Any(a => string.Equals(a, "--minimized", StringComparison.OrdinalIgnoreCase))

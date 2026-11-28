@@ -45,10 +45,11 @@ public partial class MainWindow : Window
 
     public bool AllowFullClose { get; set; }
 
-    public MainWindow(ModeOrchestrator orchestrator)
+    public MainWindow(ModeOrchestrator orchestrator, ImageSource windowIcon)
     {
         InitializeComponent();
         _orchestrator = orchestrator;
+        Icon = windowIcon;
 
         SmartPresetsList.ItemsSource = _presetRows;
         CustomSnapshotsList.ItemsSource = _snapshotRows;
@@ -116,20 +117,20 @@ public partial class MainWindow : Window
         if (isBusy)
         {
             ModeBadgeText.Text = "SWITCHING...";
-            ModeBadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(245, 158, 11));
-            ModeBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(253, 230, 138));
+            ModeBadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(138, 138, 138));
+            ModeBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237));
         }
         else if (mode == OperatingMode.Couch)
         {
-            ModeBadgeText.Text = "COUCH MODE (TV)";
-            ModeBadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 165, 233));
-            ModeBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(125, 211, 252));
+            ModeBadgeText.Text = "COUCH MODE";
+            ModeBadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237));
+            ModeBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237));
         }
         else
         {
             ModeBadgeText.Text = "DESK MODE";
-            ModeBadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(99, 102, 241));
-            ModeBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(165, 180, 252));
+            ModeBadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(58, 58, 58));
+            ModeBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237));
         }
     }
 
@@ -325,11 +326,11 @@ public partial class MainWindow : Window
                 UpscalerHint = status.UpscalerHint,
                 InstalledBadge = status.IsInstalled ? "Detected" : "Not Installed",
                 StatusBg = status.IsInstalled
-                    ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(6, 78, 59))
-                    : new SolidColorBrush(System.Windows.Media.Color.FromRgb(30, 41, 59)),
+                    ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(26, 26, 26))
+                    : new SolidColorBrush(System.Windows.Media.Color.FromRgb(17, 17, 17)),
                 StatusFg = status.IsInstalled
-                    ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(110, 231, 183))
-                    : new SolidColorBrush(System.Windows.Media.Color.FromRgb(148, 163, 184))
+                    ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237))
+                    : new SolidColorBrush(System.Windows.Media.Color.FromRgb(102, 102, 102))
             });
         }
     }

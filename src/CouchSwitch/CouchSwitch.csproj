@@ -9,7 +9,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>CouchSwitch</AssemblyName>
     <RootNamespace>CouchSwitch</RootNamespace>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Authors>Marcelo Ferreira</Authors>
     <Product>CouchSwitch</Product>
     <Description>Turn your Windows PC into a 1-click Living Room Console for any TV with Virtual HDMI-CEC and Hardware-Aware Game Optimization.</Description>
