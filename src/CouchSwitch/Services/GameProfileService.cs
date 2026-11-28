@@ -166,7 +166,7 @@ public class GameProfileService
                     string? parent = Path.GetDirectoryName(targetPath);
                     if (!string.IsNullOrWhiteSpace(parent) && Directory.Exists(parent))
                     {
-                        File.Copy(sourceSnap, targetPath, overwrite: true);
+                        CopyFileOverReadOnly(sourceSnap, targetPath);
                         updatedCount++;
                     }
                 }
@@ -258,7 +258,7 @@ public class GameProfileService
             string replacement = ExpandTokens(rule.Replacement, settings, toCouchMode);
             content = Regex.Replace(content, rule.Pattern, replacement);
         }
-        File.WriteAllText(filePath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextPreservingReadOnly(filePath, content);
     }
 
     private static void ApplyCyberpunkJsonRules(string filePath, List<ProfilePatchRule> rules, AppSettings settings, bool toCouchMode)
@@ -295,22 +295,77 @@ public class GameProfileService
         }
 
         string output = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(filePath, output, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        WriteTextPreservingReadOnly(filePath, output);
+    }
+
+    private static void WriteTextPreservingReadOnly(string filePath, string content)
+    {
+        bool wasReadOnly = false;
+        if (File.Exists(filePath))
+        {
+            var attrs = File.GetAttributes(filePath);
+            if ((attrs & FileAttributes.ReadOnly) != 0)
+            {
+                wasReadOnly = true;
+                File.SetAttributes(filePath, attrs & ~FileAttributes.ReadOnly);
+            }
+        }
+
+        File.WriteAllText(filePath, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+        if (wasReadOnly)
+        {
+            var attrs = File.GetAttributes(filePath);
+            File.SetAttributes(filePath, attrs | FileAttributes.ReadOnly);
+        }
+    }
+
+    private static void CopyFileOverReadOnly(string source, string dest)
+    {
+        bool wasReadOnly = false;
+        if (File.Exists(dest))
+        {
+            var attrs = File.GetAttributes(dest);
+            if ((attrs & FileAttributes.ReadOnly) != 0)
+            {
+                wasReadOnly = true;
+                File.SetAttributes(dest, attrs & ~FileAttributes.ReadOnly);
+            }
+        }
+
+        File.Copy(source, dest, overwrite: true);
+
+        if (wasReadOnly)
+        {
+            var attrs = File.GetAttributes(dest);
+            File.SetAttributes(dest, attrs | FileAttributes.ReadOnly);
+        }
     }
 
     private static string ExpandTokens(string template, AppSettings s, bool toCouchMode)
     {
-        var target = toCouchMode ? s.Couch : s.Desk;
+        int dw = Math.Clamp(s.Desk.Width, 640, 15360);
+        int dh = Math.Clamp(s.Desk.Height, 480, 8640);
+        int dhz = Math.Clamp(s.Desk.RefreshRate, 24, 540);
+
+        int cw = Math.Clamp(s.Couch.Width, 640, 15360);
+        int ch = Math.Clamp(s.Couch.Height, 480, 8640);
+        int chz = Math.Clamp(s.Couch.RefreshRate, 24, 540);
+
+        int tw = toCouchMode ? cw : dw;
+        int th = toCouchMode ? ch : dh;
+        int thz = toCouchMode ? chz : dhz;
+
         return template
-            .Replace("{TARGET_WIDTH}", target.Width.ToString())
-            .Replace("{TARGET_HEIGHT}", target.Height.ToString())
-            .Replace("{TARGET_HZ}", target.RefreshRate.ToString())
-            .Replace("{DESK_WIDTH}", s.Desk.Width.ToString())
-            .Replace("{DESK_HEIGHT}", s.Desk.Height.ToString())
-            .Replace("{DESK_HZ}", s.Desk.RefreshRate.ToString())
-            .Replace("{COUCH_WIDTH}", s.Couch.Width.ToString())
-            .Replace("{COUCH_HEIGHT}", s.Couch.Height.ToString())
-            .Replace("{COUCH_HZ}", s.Couch.RefreshRate.ToString());
+            .Replace("{TARGET_WIDTH}", tw.ToString())
+            .Replace("{TARGET_HEIGHT}", th.ToString())
+            .Replace("{TARGET_HZ}", thz.ToString())
+            .Replace("{DESK_WIDTH}", dw.ToString())
+            .Replace("{DESK_HEIGHT}", dh.ToString())
+            .Replace("{DESK_HZ}", dhz.ToString())
+            .Replace("{COUCH_WIDTH}", cw.ToString())
+            .Replace("{COUCH_HEIGHT}", ch.ToString())
+            .Replace("{COUCH_HZ}", chz.ToString());
     }
 
     public static List<string> ResolveConfigPaths(string rawPath)

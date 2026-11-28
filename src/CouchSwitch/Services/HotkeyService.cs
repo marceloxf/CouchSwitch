@@ -114,6 +114,12 @@ public sealed class HotkeyService : IDisposable
         }
 
         if (parsedKey == Key.None) return false;
+
+        // Require at least one modifier key (Ctrl/Alt/Shift/Win) unless the user picked a dedicated F1-F24 key
+        bool isFunctionKey = parsedKey >= Key.F1 && parsedKey <= Key.F24;
+        if (modifiers == 0 && !isFunctionKey)
+            return false;
+
         virtualKey = (uint)KeyInterop.VirtualKeyFromKey(parsedKey);
         return virtualKey != 0;
     }

@@ -191,9 +191,13 @@ public class AndroidTvController : ITvController
     {
         try
         {
-            var hexParts = macAddress.Split(new[] { ':', '-' }, StringSplitOptions.RemoveEmptyEntries);
-            if (hexParts.Length != 6) return;
-            byte[] macBytes = hexParts.Select(h => Convert.ToByte(h, 16)).ToArray();
+            if (string.IsNullOrWhiteSpace(macAddress)) return;
+            string cleanHex = new string(macAddress.Where(Uri.IsHexDigit).ToArray());
+            if (cleanHex.Length != 12) return;
+
+            byte[] macBytes = Enumerable.Range(0, 6)
+                .Select(i => Convert.ToByte(cleanHex.Substring(i * 2, 2), 16))
+                .ToArray();
 
             byte[] packet = new byte[6 + 16 * 6];
             for (int i = 0; i < 6; i++) packet[i] = 0xFF;
@@ -231,9 +235,9 @@ public class AndroidTvController : ITvController
 
         if (results.Count == 0)
         {
-            // Generic fallback for any passthrough HW services
+            // Generic fallback for PassThrough / Hdmi / External hardware input services (Droidlogic, Shield, Xiaomi, Sony)
             int idx = 1;
-            foreach (Match m in Regex.Matches(dump, @"id=([\w\.]+/[\w\.]*PassThrough[\w\.]*/HW\w+)"))
+            foreach (Match m in Regex.Matches(dump, @"id=([\w\.]+/[\w\.]*(?:PassThrough|Hdmi|External)[\w\.]*/\w+)", RegexOptions.IgnoreCase))
             {
                 string inputId = m.Groups[1].Value;
                 string encoded = inputId.Replace("/", "%2F");

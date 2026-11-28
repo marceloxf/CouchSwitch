@@ -468,9 +468,9 @@ public partial class MainWindow : Window
         s.Desk.DisplayToken = TxtDeskToken.Text.Trim();
         if (CmbDeskDisplay.SelectedItem is DisplayTargetItem dDisp)
             s.Desk.DisplayName = dDisp.FriendlyName;
-        if (int.TryParse(TxtDeskWidth.Text, out int dw)) s.Desk.Width = dw;
-        if (int.TryParse(TxtDeskHeight.Text, out int dh)) s.Desk.Height = dh;
-        if (int.TryParse(TxtDeskHz.Text, out int dhz)) s.Desk.RefreshRate = dhz;
+        if (int.TryParse(TxtDeskWidth.Text, out int dw)) s.Desk.Width = Math.Clamp(dw, 640, 15360);
+        if (int.TryParse(TxtDeskHeight.Text, out int dh)) s.Desk.Height = Math.Clamp(dh, 480, 8640);
+        if (int.TryParse(TxtDeskHz.Text, out int dhz)) s.Desk.RefreshRate = Math.Clamp(dhz, 24, 540);
         if (CmbDeskAudio.SelectedItem is AudioEndpointItem dAud)
         {
             s.Desk.AudioDeviceId = dAud.Id;
@@ -480,9 +480,9 @@ public partial class MainWindow : Window
         s.Couch.DisplayToken = TxtCouchToken.Text.Trim();
         if (CmbCouchDisplay.SelectedItem is DisplayTargetItem cDisp)
             s.Couch.DisplayName = cDisp.FriendlyName;
-        if (int.TryParse(TxtCouchWidth.Text, out int cw)) s.Couch.Width = cw;
-        if (int.TryParse(TxtCouchHeight.Text, out int ch)) s.Couch.Height = ch;
-        if (int.TryParse(TxtCouchHz.Text, out int chz)) s.Couch.RefreshRate = chz;
+        if (int.TryParse(TxtCouchWidth.Text, out int cw)) s.Couch.Width = Math.Clamp(cw, 640, 15360);
+        if (int.TryParse(TxtCouchHeight.Text, out int ch)) s.Couch.Height = Math.Clamp(ch, 480, 8640);
+        if (int.TryParse(TxtCouchHz.Text, out int chz)) s.Couch.RefreshRate = Math.Clamp(chz, 24, 540);
         if (CmbCouchAudio.SelectedItem is AudioEndpointItem cAud)
         {
             s.Couch.AudioDeviceId = cAud.Id;
