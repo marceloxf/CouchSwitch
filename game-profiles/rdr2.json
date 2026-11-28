@@ -1,0 +1,27 @@
+{
+  "id": "rdr2",
+  "name": "Red Dead Redemption 2",
+  "configPath": "%USERPROFILE%\\Documents\\Rockstar Games\\Red Dead Redemption 2\\Settings\\system.xml",
+  "format": "regex",
+  "processNames": ["RDR2"],
+  "deskRules": [
+    { "pattern": "<screenWidth value=\"\\d+\" />", "replacement": "<screenWidth value=\"{DESK_WIDTH}\" />" },
+    { "pattern": "<screenHeight value=\"\\d+\" />", "replacement": "<screenHeight value=\"{DESK_HEIGHT}\" />" },
+    { "pattern": "<screenWidthWindowed value=\"\\d+\" />", "replacement": "<screenWidthWindowed value=\"{DESK_WIDTH}\" />" },
+    { "pattern": "<screenHeightWindowed value=\"\\d+\" />", "replacement": "<screenHeightWindowed value=\"{DESK_HEIGHT}\" />" },
+    { "pattern": "<refreshRateNumerator value=\"\\d+\" />", "replacement": "<refreshRateNumerator value=\"{DESK_HZ}\" />" },
+    { "pattern": "<dlssIndex value=\"\\d+\" />", "replacement": "<dlssIndex value=\"0\" />" },
+    { "pattern": "<fsr2Index value=\"\\d+\" />", "replacement": "<fsr2Index value=\"0\" />" }
+  ],
+  "couchRules": [
+    { "pattern": "<screenWidth value=\"\\d+\" />", "replacement": "<screenWidth value=\"{COUCH_WIDTH}\" />" },
+    { "pattern": "<screenHeight value=\"\\d+\" />", "replacement": "<screenHeight value=\"{COUCH_HEIGHT}\" />" },
+    { "pattern": "<screenWidthWindowed value=\"\\d+\" />", "replacement": "<screenWidthWindowed value=\"{COUCH_WIDTH}\" />" },
+    { "pattern": "<screenHeightWindowed value=\"\\d+\" />", "replacement": "<screenHeightWindowed value=\"{COUCH_HEIGHT}\" />" },
+    { "pattern": "<refreshRateNumerator value=\"\\d+\" />", "replacement": "<refreshRateNumerator value=\"{COUCH_HZ}\" />" },
+    { "gpuVendor": "NVIDIA", "pattern": "<dlssIndex value=\"\\d+\" />", "replacement": "<dlssIndex value=\"2\" />" },
+    { "gpuVendor": "NVIDIA", "pattern": "<fsr2Index value=\"\\d+\" />", "replacement": "<fsr2Index value=\"0\" />" },
+    { "gpuVendor": "AMD", "pattern": "<fsr2Index value=\"\\d+\" />", "replacement": "<fsr2Index value=\"1\" />" },
+    { "gpuVendor": "INTEL", "pattern": "<fsr2Index value=\"\\d+\" />", "replacement": "<fsr2Index value=\"1\" />" }
+  ]
+}

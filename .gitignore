@@ -1,0 +1,21 @@
+## Visual Studio / .NET / Rider
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+publish/
+dist/
+*.nupkg
+*.snupkg
+
+## Runtime local state (if run from repo root)
+tools/
+platform-tools/
+*.bak
+last_switch.log

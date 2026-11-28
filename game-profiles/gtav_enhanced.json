@@ -1,0 +1,24 @@
+{
+  "id": "gtav_enhanced",
+  "name": "Grand Theft Auto V Enhanced",
+  "configPath": "%USERPROFILE%\\Documents\\Rockstar Games\\GTAV Enhanced\\settings.xml",
+  "format": "regex",
+  "processNames": ["GTA5_Enhanced", "GTA5"],
+  "deskRules": [
+    { "pattern": "<ScreenWidth value=\"\\d+\" />", "replacement": "<ScreenWidth value=\"{DESK_WIDTH}\" />" },
+    { "pattern": "<ScreenHeight value=\"\\d+\" />", "replacement": "<ScreenHeight value=\"{DESK_HEIGHT}\" />" },
+    { "pattern": "<RefreshRate value=\"\\d+\" />", "replacement": "<RefreshRate value=\"{DESK_HZ}\" />" },
+    { "pattern": "<AAType value=\"\\d+\" />", "replacement": "<AAType value=\"2\" />" },
+    { "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"0\" />" }
+  ],
+  "couchRules": [
+    { "pattern": "<ScreenWidth value=\"\\d+\" />", "replacement": "<ScreenWidth value=\"{COUCH_WIDTH}\" />" },
+    { "pattern": "<ScreenHeight value=\"\\d+\" />", "replacement": "<ScreenHeight value=\"{COUCH_HEIGHT}\" />" },
+    { "pattern": "<RefreshRate value=\"\\d+\" />", "replacement": "<RefreshRate value=\"{COUCH_HZ}\" />" },
+    { "gpuVendor": "AMD", "pattern": "<AAType value=\"\\d+\" />", "replacement": "<AAType value=\"5\" />" },
+    { "gpuVendor": "AMD", "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"2\" />" },
+    { "gpuVendor": "AMD", "pattern": "<fsr3Quality value=\"\\d+\" />", "replacement": "<fsr3Quality value=\"2\" />" },
+    { "gpuVendor": "NVIDIA", "pattern": "<ResScalingType value=\"\\d+\" />", "replacement": "<ResScalingType value=\"1\" />" },
+    { "gpuVendor": "NVIDIA", "pattern": "<dlssQuality value=\"\\d+\" />", "replacement": "<dlssQuality value=\"2\" />" }
+  ]
+}

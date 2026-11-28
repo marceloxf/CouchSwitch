@@ -1,0 +1,29 @@
+{
+  "id": "cyberpunk2077",
+  "name": "Cyberpunk 2077",
+  "configPath": "%LOCALAPPDATA%\\CD Projekt Red\\Cyberpunk 2077\\UserSettings.json",
+  "format": "cyberpunk_json",
+  "processNames": ["Cyberpunk2077"],
+  "deskRules": [
+    { "group": "/video/display", "option": "Resolution", "value": "{DESK_WIDTH}x{DESK_HEIGHT}" },
+    { "group": "/video/display", "option": "WindowMode", "value": "BorderlessWindowed", "index": 1 },
+    { "group": "/audio/dynamicrange", "option": "SpeakerSetup", "value": "Headphones", "index": 1 },
+    { "group": "/graphics/raytracing", "option": "RayTracing", "boolValue": true },
+    { "group": "/graphics/raytracing", "option": "RayTracedReflections", "boolValue": true },
+    { "gpuVendor": "AMD", "group": "/graphics/presets", "option": "FSR3", "value": "Auto", "index": 0 },
+    { "gpuVendor": "AMD", "group": "/graphics/presets", "option": "FSR4", "value": "Auto", "index": 0 },
+    { "gpuVendor": "NVIDIA", "group": "/graphics/presets", "option": "DLSS", "value": "Auto", "index": 0 },
+    { "gpuVendor": "INTEL", "group": "/graphics/presets", "option": "XESS", "value": "Auto", "index": 0 }
+  ],
+  "couchRules": [
+    { "group": "/video/display", "option": "Resolution", "value": "{COUCH_WIDTH}x{COUCH_HEIGHT}" },
+    { "group": "/video/display", "option": "WindowMode", "value": "BorderlessWindowed", "index": 1 },
+    { "group": "/audio/dynamicrange", "option": "SpeakerSetup", "value": "TVSpeakers", "index": 2 },
+    { "gpuVendor": "AMD", "group": "/graphics/raytracing", "option": "RayTracing", "boolValue": false },
+    { "gpuVendor": "AMD", "group": "/graphics/raytracing", "option": "RayTracedReflections", "boolValue": false },
+    { "gpuVendor": "AMD", "group": "/graphics/presets", "option": "FSR3", "value": "Quality", "index": 1 },
+    { "gpuVendor": "AMD", "group": "/graphics/presets", "option": "FSR4", "value": "Quality", "index": 1 },
+    { "gpuVendor": "NVIDIA", "group": "/graphics/presets", "option": "DLSS", "value": "Balanced", "index": 2 },
+    { "gpuVendor": "INTEL", "group": "/graphics/presets", "option": "XESS", "value": "Quality", "index": 1 }
+  ]
+}

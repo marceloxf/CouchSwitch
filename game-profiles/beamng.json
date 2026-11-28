@@ -1,0 +1,15 @@
+{
+  "id": "beamng",
+  "name": "BeamNG.drive",
+  "configPath": "%LOCALAPPDATA%\\BeamNG\\BeamNG.drive\\current\\settings\\settings.json",
+  "format": "regex",
+  "processNames": ["BeamNG.drive.x64"],
+  "deskRules": [
+    { "pattern": "\"GraphicDisplayResolutions\"\\s*:\\s*\"[^\"]+\"", "replacement": "\"GraphicDisplayResolutions\":\"{DESK_WIDTH} {DESK_HEIGHT}\"" },
+    { "pattern": "\"GraphicDisplayRefreshRates\"\\s*:\\s*\\d+", "replacement": "\"GraphicDisplayRefreshRates\":{DESK_HZ}" }
+  ],
+  "couchRules": [
+    { "pattern": "\"GraphicDisplayResolutions\"\\s*:\\s*\"[^\"]+\"", "replacement": "\"GraphicDisplayResolutions\":\"{COUCH_WIDTH} {COUCH_HEIGHT}\"" },
+    { "pattern": "\"GraphicDisplayRefreshRates\"\\s*:\\s*\\d+", "replacement": "\"GraphicDisplayRefreshRates\":{COUCH_HZ}" }
+  ]
+}

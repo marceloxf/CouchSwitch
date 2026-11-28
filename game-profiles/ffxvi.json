@@ -1,0 +1,23 @@
+{
+  "id": "ffxvi",
+  "name": "FINAL FANTASY XVI",
+  "configPath": "%USERPROFILE%\\Documents\\My Games\\FINAL FANTASY XVI\\Steam\\*\\config.xml",
+  "format": "regex",
+  "processNames": ["ffxvi"],
+  "deskRules": [
+    { "pattern": "<width_ v=\"\\d+\"\\/>", "replacement": "<width_ v=\"{DESK_WIDTH}\"/>" },
+    { "pattern": "<height_ v=\"\\d+\"\\/>", "replacement": "<height_ v=\"{DESK_HEIGHT}\"/>" },
+    { "pattern": "<refreshRateNumerator_ v=\"\\d+\"\\/>", "replacement": "<refreshRateNumerator_ v=\"{DESK_HZ}\"/>" },
+    { "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"0\"/>" }
+  ],
+  "couchRules": [
+    { "pattern": "<width_ v=\"\\d+\"\\/>", "replacement": "<width_ v=\"{COUCH_WIDTH}\"/>" },
+    { "pattern": "<height_ v=\"\\d+\"\\/>", "replacement": "<height_ v=\"{COUCH_HEIGHT}\"/>" },
+    { "pattern": "<refreshRateNumerator_ v=\"\\d+\"\\/>", "replacement": "<refreshRateNumerator_ v=\"{COUCH_HZ}\"/>" },
+    { "gpuVendor": "AMD", "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"5\"/>" },
+    { "gpuVendor": "AMD", "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"1\"/>" },
+    { "gpuVendor": "NVIDIA", "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"2\"/>" },
+    { "gpuVendor": "INTEL", "pattern": "<superResolution_ v=\"\\d+\"\\/>", "replacement": "<superResolution_ v=\"5\"/>" },
+    { "gpuVendor": "INTEL", "pattern": "<qualityFSR_ v=\"-?\\d+\"\\/>", "replacement": "<qualityFSR_ v=\"1\"/>" }
+  ]
+}
