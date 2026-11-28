@@ -45,11 +45,10 @@ public partial class MainWindow : Window
 
     public bool AllowFullClose { get; set; }
 
-    public MainWindow(ModeOrchestrator orchestrator, ImageSource windowIcon)
+    public MainWindow(ModeOrchestrator orchestrator)
     {
         InitializeComponent();
         _orchestrator = orchestrator;
-        Icon = windowIcon;
 
         SmartPresetsList.ItemsSource = _presetRows;
         CustomSnapshotsList.ItemsSource = _snapshotRows;
