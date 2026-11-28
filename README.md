@@ -18,6 +18,8 @@ Connecting a gaming PC to both a desk monitor and a television (`1080p`, `1440p`
 
 **CouchSwitch** resolves these issues in a standalone, single-file Windows executable with zero external runtime dependencies.
 
+> **Supported Display Topology & Roadmap:** CouchSwitch is currently designed for **single-PC setups connected to one desk monitor and one television** (exclusive one-to-one display switching). Built-in multi-monitor workstation restoration and multi-TV support are planned for an upcoming release.
+
 ---
 
 ## Core Capabilities
