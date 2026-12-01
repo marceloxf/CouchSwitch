@@ -25,8 +25,8 @@
     { "gpuVendor": "INTEL", "renderTiers": ["QualityUpscale"], "pattern": "<fsr2Index value=\"\\d+\" />", "replacement": "<fsr2Index value=\"1\" />" },
     { "gpuVendor": "INTEL", "renderTiers": ["BalancedUpscale", "PerformanceUpscale"], "pattern": "<fsr2Index value=\"\\d+\" />", "replacement": "<fsr2Index value=\"2\" />" },
 
-    { "textureTiers": ["Ultra"], "pattern": "<textureQuality>\\w+</textureQuality>", "replacement": "<textureQuality>texQual_Ultra</textureQuality>" },
-    { "textureTiers": ["High"], "pattern": "<textureQuality>\\w+</textureQuality>", "replacement": "<textureQuality>texQual_High</textureQuality>" },
-    { "textureTiers": ["Medium", "Low"], "pattern": "<textureQuality>\\w+</textureQuality>", "replacement": "<textureQuality>texQual_Medium</textureQuality>" }
+    { "textureTiers": ["Ultra"], "pattern": "<textureQuality>\\w+</textureQuality>", "replacement": "<textureQuality>kSettingLevel_Ultra</textureQuality>" },
+    { "textureTiers": ["High"], "pattern": "<textureQuality>\\w+</textureQuality>", "replacement": "<textureQuality>kSettingLevel_High</textureQuality>" },
+    { "textureTiers": ["Medium", "Low"], "pattern": "<textureQuality>\\w+</textureQuality>", "replacement": "<textureQuality>kSettingLevel_Medium</textureQuality>" }
   ]
 }
