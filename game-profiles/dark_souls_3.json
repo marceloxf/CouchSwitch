@@ -1,0 +1,17 @@
+{
+  "id": "dark_souls_3",
+  "name": "Dark Souls III",
+  "configPath": "%APPDATA%\\DarkSoulsIII\\GraphicsConfig.xml",
+  "format": "regex",
+  "processNames": ["DarkSoulsIII"],
+  "adaptiveRules": [
+    { "pattern": "<Resolution-WindowScreenWidth>\\d+</Resolution-WindowScreenWidth>", "replacement": "<Resolution-WindowScreenWidth>{TARGET_WIDTH}</Resolution-WindowScreenWidth>" },
+    { "pattern": "<Resolution-WindowScreenHeight>\\d+</Resolution-WindowScreenHeight>", "replacement": "<Resolution-WindowScreenHeight>{TARGET_HEIGHT}</Resolution-WindowScreenHeight>" },
+    { "pattern": "<Resolution-FullScreenWidth>\\d+</Resolution-FullScreenWidth>", "replacement": "<Resolution-FullScreenWidth>{TARGET_WIDTH}</Resolution-FullScreenWidth>" },
+    { "pattern": "<Resolution-FullScreenHeight>\\d+</Resolution-FullScreenHeight>", "replacement": "<Resolution-FullScreenHeight>{TARGET_HEIGHT}</Resolution-FullScreenHeight>" },
+    { "textureTiers": ["Ultra", "High"], "pattern": "<TextureQuality>\\w+</TextureQuality>", "replacement": "<TextureQuality>MAX</TextureQuality>" },
+    { "textureTiers": ["Medium", "Low"], "pattern": "<TextureQuality>\\w+</TextureQuality>", "replacement": "<TextureQuality>HIGH</TextureQuality>" },
+    { "renderTiers": ["NativeUltra", "QualityUpscale"], "pattern": "<ShadowQuality>\\w+</ShadowQuality>", "replacement": "<ShadowQuality>HIGH</ShadowQuality>" },
+    { "renderTiers": ["BalancedUpscale", "PerformanceUpscale"], "pattern": "<ShadowQuality>\\w+</ShadowQuality>", "replacement": "<ShadowQuality>MEDIUM</ShadowQuality>" }
+  ]
+}

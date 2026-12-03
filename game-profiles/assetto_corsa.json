@@ -1,0 +1,14 @@
+{
+  "id": "assetto_corsa",
+  "name": "Assetto Corsa",
+  "configPath": "%USERPROFILE%\\Documents\\Assetto Corsa\\cfg\\video.ini",
+  "format": "regex",
+  "processNames": ["acs", "AssettoCorsa"],
+  "adaptiveRules": [
+    { "pattern": "(?m)^WIDTH=\\d+", "replacement": "WIDTH={TARGET_WIDTH}" },
+    { "pattern": "(?m)^HEIGHT=\\d+", "replacement": "HEIGHT={TARGET_HEIGHT}" },
+    { "renderTiers": ["NativeUltra"], "pattern": "(?m)^SHADOW_MAP_SIZE=\\d+", "replacement": "SHADOW_MAP_SIZE=4096" },
+    { "renderTiers": ["QualityUpscale", "BalancedUpscale"], "pattern": "(?m)^SHADOW_MAP_SIZE=\\d+", "replacement": "SHADOW_MAP_SIZE=2048" },
+    { "renderTiers": ["PerformanceUpscale"], "pattern": "(?m)^SHADOW_MAP_SIZE=\\d+", "replacement": "SHADOW_MAP_SIZE=1024" }
+  ]
+}

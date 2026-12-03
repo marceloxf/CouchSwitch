@@ -115,7 +115,7 @@ Home routers frequently reassign local IP addresses via DHCP, which breaks netwo
    - `Auto (Smart Hardware Match)` (Recommended)
    - `Prioritize Image Quality`
    - `Prioritize Max FPS (60/120+)`
-4. Toggle any of the **13 Built-in Game Presets** on or off. Games currently installed on your PC are marked `Detected`.
+4. Toggle any of the **26 Built-in Game Presets** on or off. Games currently installed on your PC are marked `Detected`.
 5. **Adding Any Other Game via Universal Config Snapshots:**
    - Launch the game on your Desk Monitor, configure your preferred desk graphics settings in-game, and close the game.
    - In CouchSwitch, click **+ Add Custom Game**, select the game's settings file (`.xml`, `.ini`, `.cfg`, `.json`), and click **Capture Desk**.
@@ -135,23 +135,36 @@ You can switch between Desk Mode and Couch Mode at any time using:
 
 ## Built-in Adaptive Game Profiles
 
-The [`game-profiles/`](game-profiles/) directory provides non-destructive configuration rules (preserving keybindings, controller mappings, and save data) for 13 popular controller-friendly titles:
+The [`game-profiles/`](game-profiles/) directory provides non-destructive configuration rules (preserving keybindings, controller mappings, and save data) for 26 popular controller-friendly titles:
 
 | Title | Configuration Target | Adaptive Adjustments |
 | :--- | :--- | :--- |
-| **Elden Ring** | `%APPDATA%\EldenRing\*\GraphicsConfig.xml` | Window/Fullscreen resolution, VRAM texture scaling, RT guardrail |
-| **Black Myth: Wukong** | `%LOCALAPPDATA%\b1\Saved\Config\Windows\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
-| **Cyberpunk 2077** | `%LOCALAPPDATA%\CD Projekt Red\Cyberpunk 2077\UserSettings.json` | Resolution, DLSS/FSR3/XeSS tier, CPU crowd density, RT, Headphones/TV audio |
-| **Red Dead Redemption 2** | `%USERPROFILE%\Documents\Rockstar Games\Red Dead Redemption 2\Settings\system.xml` | Resolution, refresh rate, DLSS/FSR2 tier, VRAM texture quality |
+| **Armored Core VI: Fires of Rubicon** | `%APPDATA%\ArmoredCore6\GraphicsConfig.xml` | Window/Fullscreen resolution, VRAM texture & shadow scaling, RT guardrail |
+| **Assetto Corsa** | `%USERPROFILE%\Documents\Assetto Corsa\cfg\video.ini` | Output resolution, shadow map resolution scaling |
+| **Assetto Corsa Competizione** | `%LOCALAPPDATA%\AC2\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
 | **Baldur's Gate 3** | `%LOCALAPPDATA%\Larian Studios\Baldur's Gate 3\graphicSettings.lsx` | Resolution, refresh rate, DLSS/FSR2 tier |
-| **Grand Theft Auto V Enhanced** | `%USERPROFILE%\Documents\Rockstar Games\GTAV Enhanced\settings.xml` | Resolution, refresh rate, DLSS/FSR3 tier |
-| **The Witcher 3: Wild Hunt** | `%USERPROFILE%\Documents\The Witcher 3\dx12user.settings` | Resolution, DLSS/FSR2/XeSS upscaler and quality tier, RT guardrail |
-| **Hogwarts Legacy** | `%LOCALAPPDATA%\Hogwarts Legacy\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution, DLSS/FSR2/XeSS mode, RT shadow/reflection guardrails |
-| **God of War** | `%USERPROFILE%\Saved Games\God of War\settings.ini` | Output resolution, DLSS/FSR quality tier |
-| **FINAL FANTASY XVI** | `%USERPROFILE%\Documents\My Games\FINAL FANTASY XVI\Steam\*\config.xml` | Resolution, refresh rate, DLSS/FSR3 super-resolution tier |
-| **Sekiro: Shadows Die Twice** | `%APPDATA%\Sekiro\*\GraphicsConfig.xml` | Window/Fullscreen resolution, VRAM texture quality |
-| **Palworld** | `%LOCALAPPDATA%\Pal\Saved\Config\Windows\GameUserSettings.ini` | Resolution, DLSS mode, VRAM texture quality |
 | **BeamNG.drive** | `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\settings\settings.json` | Resolution, refresh rate, texture quality |
+| **Black Myth: Wukong** | `%LOCALAPPDATA%\b1\Saved\Config\Windows\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
+| **Clair Obscur: Expedition 33** | `%LOCALAPPDATA%\Sandfall\Saved\Config\*\GameUserSettings.ini` | Resolution sync, VRAM texture, shadow, and GI scalability |
+| **Cyberpunk 2077** | `%LOCALAPPDATA%\CD Projekt Red\Cyberpunk 2077\UserSettings.json` | Resolution, DLSS/FSR3/XeSS tier, CPU crowd density, RT, Headphones/TV audio |
+| **Dark Souls III** | `%APPDATA%\DarkSoulsIII\GraphicsConfig.xml` | Window/Fullscreen resolution, VRAM texture and shadow scaling |
+| **Elden Ring** | `%APPDATA%\EldenRing\*\GraphicsConfig.xml` | Window/Fullscreen resolution, VRAM texture scaling, RT guardrail |
+| **Final Fantasy VII Rebirth** | `%USERPROFILE%\Documents\My Games\FINAL FANTASY VII REBIRTH\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
+| **Final Fantasy VII Remake Intergrade** | `%USERPROFILE%\Documents\My Games\FINAL FANTASY VII REMAKE\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
+| **FINAL FANTASY XVI** | `%USERPROFILE%\Documents\My Games\FINAL FANTASY XVI\Steam\*\config.xml` | Resolution, refresh rate, DLSS/FSR3 super-resolution tier |
+| **God of War** | `%USERPROFILE%\Saved Games\God of War\settings.ini` | Output resolution, DLSS/FSR quality tier |
+| **Grand Theft Auto V Enhanced** | `%USERPROFILE%\Documents\Rockstar Games\GTAV Enhanced\settings.xml` | Resolution, refresh rate, DLSS/FSR3 tier |
+| **Hogwarts Legacy** | `%LOCALAPPDATA%\Hogwarts Legacy\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution, DLSS/FSR2/XeSS mode, RT shadow/reflection guardrails |
+| **It Takes Two** | `%LOCALAPPDATA%\ItTakesTwo\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
+| **Palworld** | `%LOCALAPPDATA%\Pal\Saved\Config\Windows\GameUserSettings.ini` | Resolution, DLSS mode, VRAM texture quality |
+| **Persona 3 Reload** | `%LOCALAPPDATA%\P3R\Saved\Config\*\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
+| **Red Dead Redemption 2** | `%USERPROFILE%\Documents\Rockstar Games\Red Dead Redemption 2\Settings\system.xml` | Resolution, refresh rate, DLSS/FSR2 tier, VRAM texture quality |
+| **Sekiro: Shadows Die Twice** | `%APPDATA%\Sekiro\*\GraphicsConfig.xml` | Window/Fullscreen resolution, VRAM texture quality |
+| **Silent Hill 2** | `%LOCALAPPDATA%\SilentHill2\Saved\Config\Windows\GameUserSettings.ini` | Resolution sync, VRAM texture, shadow, and reflection scalability |
+| **Star Wars Jedi: Survivor** | `%LOCALAPPDATA%\SwGame\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
+| **Tekken 8** | `%LOCALAPPDATA%\TEKKEN 8\Saved\Config\Windows\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
+| **The Elder Scrolls IV: Oblivion Remastered** | `%USERPROFILE%\Documents\My Games\Oblivion Remastered\Saved\Config\*\GameUserSettings.ini` | Resolution sync, VRAM texture, shadow, and GI scalability |
+| **The Witcher 3: Wild Hunt** | `%USERPROFILE%\Documents\The Witcher 3\dx12user.settings` | Resolution, DLSS/FSR2/XeSS upscaler and quality tier, RT guardrail |
 
 ---
 

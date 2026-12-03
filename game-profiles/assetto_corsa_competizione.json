@@ -1,0 +1,18 @@
+{
+  "id": "assetto_corsa_competizione",
+  "name": "Assetto Corsa Competizione",
+  "configPath": "%LOCALAPPDATA%\\AC2\\Saved\\Config\\WindowsNoEditor\\GameUserSettings.ini",
+  "format": "regex",
+  "processNames": ["AC2-Win64-Shipping"],
+  "adaptiveRules": [
+    { "pattern": "ResolutionSizeX=\\d+", "replacement": "ResolutionSizeX={TARGET_WIDTH}" },
+    { "pattern": "ResolutionSizeY=\\d+", "replacement": "ResolutionSizeY={TARGET_HEIGHT}" },
+    { "pattern": "LastUserConfirmedResolutionSizeX=\\d+", "replacement": "LastUserConfirmedResolutionSizeX={TARGET_WIDTH}" },
+    { "pattern": "LastUserConfirmedResolutionSizeY=\\d+", "replacement": "LastUserConfirmedResolutionSizeY={TARGET_HEIGHT}" },
+    { "textureTiers": ["Ultra"], "pattern": "sg\\.TextureQuality=\\d+", "replacement": "sg.TextureQuality=3" },
+    { "textureTiers": ["High"], "pattern": "sg\\.TextureQuality=\\d+", "replacement": "sg.TextureQuality=2" },
+    { "textureTiers": ["Medium", "Low"], "pattern": "sg\\.TextureQuality=\\d+", "replacement": "sg.TextureQuality=1" },
+    { "renderTiers": ["NativeUltra", "QualityUpscale"], "pattern": "sg\\.ShadowQuality=\\d+", "replacement": "sg.ShadowQuality=2" },
+    { "renderTiers": ["BalancedUpscale", "PerformanceUpscale"], "pattern": "sg\\.ShadowQuality=\\d+", "replacement": "sg.ShadowQuality=1" }
+  ]
+}

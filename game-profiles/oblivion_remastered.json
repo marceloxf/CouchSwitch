@@ -1,0 +1,21 @@
+{
+  "id": "oblivion_remastered",
+  "name": "The Elder Scrolls IV: Oblivion Remastered",
+  "configPath": "%USERPROFILE%\\Documents\\My Games\\Oblivion Remastered\\Saved\\Config\\*\\GameUserSettings.ini",
+  "format": "regex",
+  "processNames": ["OblivionRemastered-Win64-Shipping"],
+  "adaptiveRules": [
+    { "pattern": "ResolutionSizeX=\\d+", "replacement": "ResolutionSizeX={TARGET_WIDTH}" },
+    { "pattern": "ResolutionSizeY=\\d+", "replacement": "ResolutionSizeY={TARGET_HEIGHT}" },
+    { "pattern": "LastUserConfirmedResolutionSizeX=\\d+", "replacement": "LastUserConfirmedResolutionSizeX={TARGET_WIDTH}" },
+    { "pattern": "LastUserConfirmedResolutionSizeY=\\d+", "replacement": "LastUserConfirmedResolutionSizeY={TARGET_HEIGHT}" },
+    { "textureTiers": ["Ultra"], "pattern": "sg\\.TextureQuality=\\d+", "replacement": "sg.TextureQuality=3" },
+    { "textureTiers": ["High"], "pattern": "sg\\.TextureQuality=\\d+", "replacement": "sg.TextureQuality=2" },
+    { "textureTiers": ["Medium", "Low"], "pattern": "sg\\.TextureQuality=\\d+", "replacement": "sg.TextureQuality=1" },
+    { "renderTiers": ["NativeUltra"], "pattern": "sg\\.ShadowQuality=\\d+", "replacement": "sg.ShadowQuality=3" },
+    { "renderTiers": ["QualityUpscale", "BalancedUpscale"], "pattern": "sg\\.ShadowQuality=\\d+", "replacement": "sg.ShadowQuality=2" },
+    { "renderTiers": ["PerformanceUpscale"], "pattern": "sg\\.ShadowQuality=\\d+", "replacement": "sg.ShadowQuality=1" },
+    { "renderTiers": ["NativeUltra", "QualityUpscale"], "pattern": "sg\\.GlobalIlluminationQuality=\\d+", "replacement": "sg.GlobalIlluminationQuality=2" },
+    { "renderTiers": ["BalancedUpscale", "PerformanceUpscale"], "pattern": "sg\\.GlobalIlluminationQuality=\\d+", "replacement": "sg.GlobalIlluminationQuality=1" }
+  ]
+}
