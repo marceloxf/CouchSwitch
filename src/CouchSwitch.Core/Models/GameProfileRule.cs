@@ -13,17 +13,23 @@ public class GameProfileDefinition
     [JsonPropertyName("configPath")]
     public string ConfigPath { get; set; } = "";
 
+    [JsonPropertyName("linuxConfigPath")]
+    public string? LinuxConfigPath { get; set; }
+
+    [JsonPropertyName("steamAppId")]
+    public string? SteamAppId { get; set; }
+
     [JsonPropertyName("format")]
     public string Format { get; set; } = "regex"; // "regex" | "cyberpunk_json"
 
     [JsonPropertyName("processNames")]
     public List<string> ProcessNames { get; set; } = new();
 
-    // Adaptive hardware/resolution rules applied on both Desk and Couch based on target screen + hardware
+    // Adaptive hardware/resolution rules applied on both Desk and Couch based on target screen and hardware
     [JsonPropertyName("adaptiveRules")]
     public List<ProfilePatchRule> AdaptiveRules { get; set; } = new();
 
-    // Mode-specific rules (e.g. Headphones vs TV Speakers, or backward-compatible explicit overrides)
+    // Mode-specific rules (e.g. Headphones vs TV Speakers, or explicit overrides)
     [JsonPropertyName("deskRules")]
     public List<ProfilePatchRule> DeskRules { get; set; } = new();
 

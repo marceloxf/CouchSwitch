@@ -1,9 +1,9 @@
 using System.Runtime.InteropServices;
 using CouchSwitch.Models;
 
-namespace CouchSwitch.Services;
+namespace CouchSwitch.Platform.Windows;
 
-public sealed class ControllerWatcherService : IDisposable
+public sealed class WindowsControllerWatcherService : IControllerWatcherService
 {
     private const ushort XINPUT_GAMEPAD_START = 0x0010;
     private const ushort XINPUT_GAMEPAD_BACK = 0x0020;
@@ -118,7 +118,7 @@ public sealed class ControllerWatcherService : IDisposable
                 if (anyChordDown)
                 {
                     chordHoldTicks++;
-                    if (chordHoldTicks >= 3 && !chordLatched) // ~1.5 seconds hold
+                    if (chordHoldTicks >= 3 && !chordLatched)
                     {
                         chordLatched = true;
                         ControllerChordTriggered?.Invoke();
@@ -184,7 +184,6 @@ public sealed class ControllerWatcherService : IDisposable
                     if (GetRawInputDeviceInfo(item.hDevice, RIDI_DEVICENAME, buf, ref nameLen) != uint.MaxValue)
                     {
                         string? devName = Marshal.PtrToStringUni(buf);
-                        // VID_054C = Sony Interactive Entertainment (DualSense / DualShock 4)
                         if (devName != null && devName.Contains("VID_054C", StringComparison.OrdinalIgnoreCase))
                             return true;
                     }

@@ -1,4 +1,3 @@
-using System.IO;
 using System.Text.Json;
 
 namespace CouchSwitch.Models;
@@ -29,8 +28,10 @@ public class SmartTvConfig
 
 public class TriggerConfig
 {
-    public string Launcher { get; set; } = "SteamBigPicture"; // "SteamBigPicture" | "Playnite" | "None"
+    public string Launcher { get; set; } = "SteamBigPicture"; // "SteamBigPicture" | "GamescopeSteam" | "Playnite" | "None"
     public string PlaynitePath { get; set; } = "";
+    public bool GamescopeEnableHdr { get; set; } = false;
+    public string GamescopeExtraArgs { get; set; } = "";
     public bool AutoRevertOnLauncherExit { get; set; } = true;
     public string CouchHotkey { get; set; } = "Ctrl+Alt+T";
     public string DeskHotkey { get; set; } = "Ctrl+Alt+M";
@@ -62,7 +63,7 @@ public class AppSettings
         Width = 3840,
         Height = 2160,
         RefreshRate = 60,
-        AudioDeviceId = CouchSwitch.Services.AudioEndpointItem.AutoTvHdmiId,
+        AudioDeviceId = AudioEndpointItem.AutoTvHdmiId,
         AudioDeviceName = "Auto (Match TV HDMI Audio)"
     };
 
@@ -80,7 +81,20 @@ public class AppSettings
             if (File.Exists(portableMarker))
                 return AppContext.BaseDirectory;
 
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CouchSwitch");
+            string baseDir;
+            if (OperatingSystem.IsLinux())
+            {
+                string? xdgConfig = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+                baseDir = !string.IsNullOrWhiteSpace(xdgConfig)
+                    ? xdgConfig
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config");
+            }
+            else
+            {
+                baseDir = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            }
+
+            string dir = Path.Combine(baseDir, "CouchSwitch");
             Directory.CreateDirectory(dir);
             return dir;
         }

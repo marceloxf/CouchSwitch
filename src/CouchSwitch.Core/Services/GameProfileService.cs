@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -17,7 +16,12 @@ public record SmartPresetStatus(
 
 public class GameProfileService
 {
-    public HardwareProfilerService Hardware { get; } = new();
+    public HardwareProfilerService Hardware { get; }
+
+    public GameProfileService(IHardwareProbe hardwareProbe)
+    {
+        Hardware = new HardwareProfilerService(hardwareProbe);
+    }
 
     public List<GameProfileDefinition> LoadSmartProfiles()
     {
@@ -27,7 +31,6 @@ public class GameProfileService
             Path.Combine(AppContext.BaseDirectory, "game-profiles")
         };
 
-        // Walk up parent folders to support `dotnet run` from any build depth
         var dirInfo = new DirectoryInfo(AppContext.BaseDirectory);
         for (int depth = 0; depth < 6 && dirInfo?.Parent != null; depth++)
         {
@@ -61,7 +64,6 @@ public class GameProfileService
 
     public List<SmartPresetStatus> GetSmartPresetStatuses(AppSettings settings)
     {
-        var hw = Hardware.GetHardwareSummary();
         var couchEval = Hardware.EvaluateForDisplay(
             settings.Couch.Width,
             settings.Couch.Height,
@@ -70,11 +72,12 @@ public class GameProfileService
 
         string resTag = HardwareProfilerService.FormatResolutionShort(settings.Couch.Width, settings.Couch.Height);
         var profiles = LoadSmartProfiles();
+        var protonUserRoots = OperatingSystem.IsLinux() ? DiscoverLinuxProtonUserRoots() : new List<string>();
         var result = new List<SmartPresetStatus>();
 
         foreach (var p in profiles)
         {
-            var resolved = ResolveConfigPaths(p.ConfigPath);
+            var resolved = ResolveProfilePaths(p, protonUserRoots);
             bool enabled = !settings.DisabledSmartPresetIds.Contains(p.Id, StringComparer.OrdinalIgnoreCase);
 
             var allRules = p.AdaptiveRules.Concat(p.CouchRules).ToList();
@@ -113,6 +116,7 @@ public class GameProfileService
             settings.OptimizationPreference);
 
         var profiles = LoadSmartProfiles();
+        var protonUserRoots = OperatingSystem.IsLinux() ? DiscoverLinuxProtonUserRoots() : new List<string>();
         int updatedCount = 0;
 
         foreach (var profile in profiles)
@@ -120,7 +124,7 @@ public class GameProfileService
             if (settings.DisabledSmartPresetIds.Contains(profile.Id, StringComparer.OrdinalIgnoreCase))
                 continue;
 
-            var paths = ResolveConfigPaths(profile.ConfigPath);
+            var paths = ResolveProfilePaths(profile, protonUserRoots);
             if (paths.Count == 0) continue;
 
             if (IsGameProcessRunning(profile.ProcessNames))
@@ -154,12 +158,11 @@ public class GameProfileService
             }
         }
 
-        // Universal Config Snapshots
         foreach (var snap in settings.CustomSnapshots.Where(s => s.Enabled))
         {
             try
             {
-                string targetPath = Environment.ExpandEnvironmentVariables(snap.ConfigFilePath);
+                string targetPath = ExpandUserPath(snap.ConfigFilePath);
                 string sourceSnap = GetSnapshotFilePath(snap.Id, toCouchMode);
                 if (File.Exists(sourceSnap) && !string.IsNullOrWhiteSpace(targetPath))
                 {
@@ -230,7 +233,7 @@ public class GameProfileService
     {
         try
         {
-            string expanded = Environment.ExpandEnvironmentVariables(snapshot.ConfigFilePath);
+            string expanded = ExpandUserPath(snapshot.ConfigFilePath);
             if (!File.Exists(expanded))
             {
                 message = $"Config file not found: {expanded}";
@@ -368,12 +371,238 @@ public class GameProfileService
             .Replace("{COUCH_HZ}", chz.ToString());
     }
 
+    private static List<string> ResolveProfilePaths(GameProfileDefinition profile, List<string> protonUserRoots)
+    {
+        if (!OperatingSystem.IsLinux())
+            return ResolveConfigPaths(profile.ConfigPath);
+
+        var results = new HashSet<string>(StringComparer.Ordinal);
+
+        // 1. Optional native Linux config path
+        if (!string.IsNullOrWhiteSpace(profile.LinuxConfigPath))
+        {
+            foreach (string p in ResolveConfigPaths(ExpandUserPath(profile.LinuxConfigPath)))
+                results.Add(p);
+        }
+
+        // 2. Direct Linux path if configPath does not use Windows env prefixes
+        if (!string.IsNullOrWhiteSpace(profile.ConfigPath) &&
+            !profile.ConfigPath.Contains('%') &&
+            (profile.ConfigPath.StartsWith('/') || profile.ConfigPath.StartsWith('~')))
+        {
+            foreach (string p in ResolveConfigPaths(ExpandUserPath(profile.ConfigPath)))
+                results.Add(p);
+        }
+
+        // 3. Automatic Proton / Wine compatdata mapping from Windows %APPDATA% / %LOCALAPPDATA% / %USERPROFILE%
+        string? relativeUnderUser = MapWindowsPathToProtonUserRelative(profile.ConfigPath);
+        if (!string.IsNullOrWhiteSpace(relativeUnderUser))
+        {
+            foreach (string userRoot in protonUserRoots)
+            {
+                foreach (string matched in ResolveWildcardCaseInsensitive(userRoot, relativeUnderUser))
+                {
+                    results.Add(matched);
+                }
+            }
+        }
+
+        return results.ToList();
+    }
+
+    private static string? MapWindowsPathToProtonUserRelative(string rawPath)
+    {
+        if (string.IsNullOrWhiteSpace(rawPath)) return null;
+
+        string normalized = rawPath.Replace('\\', '/').Trim();
+        if (normalized.StartsWith("%APPDATA%/", StringComparison.OrdinalIgnoreCase))
+            return "AppData/Roaming/" + normalized["%APPDATA%/".Length..];
+
+        if (normalized.StartsWith("%LOCALAPPDATA%/", StringComparison.OrdinalIgnoreCase))
+            return "AppData/Local/" + normalized["%LOCALAPPDATA%/".Length..];
+
+        if (normalized.StartsWith("%USERPROFILE%/", StringComparison.OrdinalIgnoreCase))
+            return normalized["%USERPROFILE%/".Length..];
+
+        return null;
+    }
+
+    public static List<string> DiscoverLinuxProtonUserRoots()
+    {
+        var userRoots = new HashSet<string>(StringComparer.Ordinal);
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrWhiteSpace(home)) return new List<string>();
+
+        var steamRoots = new HashSet<string>(StringComparer.Ordinal);
+        string[] candidateSteamDirs =
+        {
+            Path.Combine(home, ".local", "share", "Steam"),
+            Path.Combine(home, ".steam", "steam"),
+            Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam")
+        };
+
+        foreach (string dir in candidateSteamDirs)
+        {
+            if (Directory.Exists(dir))
+            {
+                steamRoots.Add(ResolveRealPath(dir));
+                ParseLibraryFoldersVdf(Path.Combine(dir, "steamapps", "libraryfolders.vdf"), steamRoots);
+            }
+        }
+
+        foreach (string lib in steamRoots)
+        {
+            string compatDir = Path.Combine(lib, "steamapps", "compatdata");
+            if (!Directory.Exists(compatDir)) continue;
+
+            try
+            {
+                foreach (string appDir in Directory.EnumerateDirectories(compatDir))
+                {
+                    string steamUserDir = Path.Combine(appDir, "pfx", "drive_c", "users", "steamuser");
+                    if (Directory.Exists(steamUserDir))
+                        userRoots.Add(steamUserDir);
+                }
+            }
+            catch { }
+        }
+
+        // Also check common Heroic / Lutris Wine prefixes
+        string[] extraPrefixParents =
+        {
+            Path.Combine(home, "Games", "Heroic", "Prefixes"),
+            Path.Combine(home, "Games", "Heroic", "Prefixes", "default"),
+            Path.Combine(home, "Games", "Lutris")
+        };
+
+        foreach (string parent in extraPrefixParents)
+        {
+            if (!Directory.Exists(parent)) continue;
+            try
+            {
+                foreach (string prefix in Directory.EnumerateDirectories(parent))
+                {
+                    string usersDir = Path.Combine(prefix, "pfx", "drive_c", "users");
+                    if (!Directory.Exists(usersDir))
+                        usersDir = Path.Combine(prefix, "drive_c", "users");
+
+                    if (!Directory.Exists(usersDir)) continue;
+                    foreach (string uDir in Directory.EnumerateDirectories(usersDir))
+                    {
+                        string uName = Path.GetFileName(uDir);
+                        if (!string.Equals(uName, "Public", StringComparison.OrdinalIgnoreCase))
+                            userRoots.Add(uDir);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        return userRoots.ToList();
+    }
+
+    private static void ParseLibraryFoldersVdf(string vdfPath, HashSet<string> libraries)
+    {
+        if (!File.Exists(vdfPath)) return;
+        try
+        {
+            string content = File.ReadAllText(vdfPath);
+            foreach (Match m in Regex.Matches(content, "\"path\"\\s+\"([^\"]+)\""))
+            {
+                string libPath = m.Groups[1].Value.Replace("\\\\", "\\");
+                if (Directory.Exists(libPath))
+                    libraries.Add(ResolveRealPath(libPath));
+            }
+        }
+        catch { }
+    }
+
+    private static string ResolveRealPath(string path)
+    {
+        try
+        {
+            var info = new DirectoryInfo(path);
+            return info.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? info.FullName;
+        }
+        catch
+        {
+            return path;
+        }
+    }
+
+    private static List<string> ResolveWildcardCaseInsensitive(string rootDir, string relativePattern)
+    {
+        var results = new List<string>();
+        if (!Directory.Exists(rootDir) || string.IsNullOrWhiteSpace(relativePattern))
+            return results;
+
+        var parts = relativePattern.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries);
+        var currentDirs = new List<string> { rootDir };
+
+        for (int i = 0; i < parts.Length; i++)
+        {
+            string segment = parts[i];
+            bool isLast = i == parts.Length - 1;
+            var next = new List<string>();
+            var segRegex = BuildWildcardRegex(segment);
+
+            foreach (string dir in currentDirs)
+            {
+                if (!Directory.Exists(dir)) continue;
+                try
+                {
+                    if (isLast)
+                    {
+                        foreach (string file in Directory.EnumerateFiles(dir))
+                        {
+                            if (segRegex.IsMatch(Path.GetFileName(file)))
+                                results.Add(file);
+                        }
+                    }
+                    else
+                    {
+                        foreach (string sub in Directory.EnumerateDirectories(dir))
+                        {
+                            if (segRegex.IsMatch(Path.GetFileName(sub)))
+                                next.Add(sub);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            currentDirs = next;
+            if (currentDirs.Count == 0 && !isLast)
+                break;
+        }
+
+        return results;
+    }
+
+    private static Regex BuildWildcardRegex(string wildcard)
+    {
+        string escaped = Regex.Escape(wildcard).Replace("\\*", ".*").Replace("\\?", ".");
+        return new Regex($"^{escaped}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    }
+
+    public static string ExpandUserPath(string rawPath)
+    {
+        if (string.IsNullOrWhiteSpace(rawPath)) return "";
+        string expanded = Environment.ExpandEnvironmentVariables(rawPath);
+        if (expanded.StartsWith("~/") || expanded == "~")
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            expanded = expanded.Length == 1 ? home : Path.Combine(home, expanded[2..]);
+        }
+        return expanded;
+    }
+
     public static List<string> ResolveConfigPaths(string rawPath)
     {
         var results = new List<string>();
         if (string.IsNullOrWhiteSpace(rawPath)) return results;
 
-        string expanded = Environment.ExpandEnvironmentVariables(rawPath);
+        string expanded = ExpandUserPath(rawPath);
         if (!expanded.Contains('*') && !expanded.Contains('?'))
         {
             if (File.Exists(expanded)) results.Add(expanded);
@@ -421,8 +650,15 @@ public class GameProfileService
         return results;
     }
 
-    private static bool IsGameProcessRunning(List<string> processNames)
+    public static bool IsGameProcessRunning(List<string> processNames)
     {
+        if (processNames.Count == 0) return false;
+
+        if (OperatingSystem.IsLinux())
+        {
+            return IsAnyLinuxProcessMatching(processNames);
+        }
+
         foreach (string name in processNames)
         {
             try
@@ -432,6 +668,38 @@ public class GameProfileService
             }
             catch { }
         }
+        return false;
+    }
+
+    public static bool IsAnyLinuxProcessMatching(IEnumerable<string> processNames)
+    {
+        var targets = processNames.Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
+        if (targets.Count == 0) return false;
+
+        try
+        {
+            foreach (string dir in Directory.EnumerateDirectories("/proc"))
+            {
+                string pidStr = Path.GetFileName(dir);
+                if (pidStr.Length == 0 || !char.IsDigit(pidStr[0])) continue;
+
+                try
+                {
+                    string cmdlinePath = Path.Combine(dir, "cmdline");
+                    string cmd = File.ReadAllText(cmdlinePath).Replace('\0', ' ');
+                    if (string.IsNullOrWhiteSpace(cmd)) continue;
+
+                    foreach (string name in targets)
+                    {
+                        if (cmd.Contains(name, StringComparison.OrdinalIgnoreCase))
+                            return true;
+                    }
+                }
+                catch { }
+            }
+        }
+        catch { }
+
         return false;
     }
 }

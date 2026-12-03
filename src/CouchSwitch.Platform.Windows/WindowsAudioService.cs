@@ -1,21 +1,9 @@
 using System.Runtime.InteropServices;
+using CouchSwitch.Models;
 
-namespace CouchSwitch.Services;
+namespace CouchSwitch.Platform.Windows;
 
-public record AudioEndpointItem(string Id, string Name, bool IsDefault, bool IsStandby = false)
-{
-    public const string AutoTvHdmiId = "AUTO_TV_HDMI";
-
-    public override string ToString()
-    {
-        if (Id == AutoTvHdmiId) return Name;
-        if (IsDefault) return $"{Name} (Current)";
-        if (IsStandby) return $"{Name} (TV Standby)";
-        return Name;
-    }
-}
-
-public class AudioService
+public class WindowsAudioService : IAudioService
 {
     private enum EDataFlow { eRender = 0, eCapture = 1, eAll = 2 }
     private enum ERole { eConsole = 0, eMultimedia = 1, eCommunications = 2 }
@@ -164,7 +152,6 @@ public class AudioService
             bool wantsAutoTv = string.IsNullOrWhiteSpace(targetId) ||
                                string.Equals(targetId, AudioEndpointItem.AutoTvHdmiId, StringComparison.OrdinalIgnoreCase);
 
-            // Also smart-override if user accidentally left Couch audio identical to Desk headset while a TV HDMI audio endpoint is active
             bool accidentallySameAsDesk = !string.IsNullOrWhiteSpace(avoidDeskAudioId) &&
                                           string.Equals(targetId, avoidDeskAudioId, StringComparison.OrdinalIgnoreCase);
 
@@ -176,13 +163,11 @@ public class AudioService
 
             if (match == null && (!string.IsNullOrWhiteSpace(tvDisplayNameHint) || wantsAutoTv || accidentallySameAsDesk))
             {
-                // Match TV friendly display name first (e.g. "Beyond TV", "LG TV", "SONY")
                 if (!string.IsNullOrWhiteSpace(tvDisplayNameHint))
                 {
                     match = activeDevices.FirstOrDefault(d => d.Name.Contains(tvDisplayNameHint, StringComparison.OrdinalIgnoreCase));
                 }
 
-                // Otherwise match active HDMI / High Definition Audio TV output (excluding Desk audio ID)
                 match ??= activeDevices.FirstOrDefault(d =>
                     !string.Equals(d.Id, avoidDeskAudioId, StringComparison.OrdinalIgnoreCase) &&
                     (d.Name.Contains("TV", StringComparison.OrdinalIgnoreCase) ||
@@ -190,7 +175,6 @@ public class AudioService
                      d.Name.Contains("High Definition Audio", StringComparison.OrdinalIgnoreCase)));
             }
 
-            // Final fallback if user genuinely uses the same speakers for both Desk and Couch
             if (match == null && !string.IsNullOrWhiteSpace(targetId))
             {
                 match = activeDevices.FirstOrDefault(d => string.Equals(d.Id, targetId, StringComparison.OrdinalIgnoreCase));

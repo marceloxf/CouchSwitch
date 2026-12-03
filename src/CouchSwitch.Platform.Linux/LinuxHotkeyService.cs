@@ -1,0 +1,105 @@
+using CouchSwitch.Models;
+
+namespace CouchSwitch.Platform.Linux;
+
+public sealed class LinuxHotkeyService : IHotkeyService
+{
+    public bool SupportsNativeGlobalHotkeys => false;
+
+    public string HotkeySetupHint =>
+        "Wayland compositors manage global shortcuts. Click 'Install KDE Global Shortcuts' or bind 'CouchSwitch --couch' / '--desk' / '--toggle' in Desktop Settings.";
+
+    public event Action? CouchHotkeyPressed { add { } remove { } }
+    public event Action? DeskHotkeyPressed { add { } remove { } }
+
+    public (bool CouchOk, bool DeskOk) ApplyHotkeys(string couchChord, string deskChord) => (false, false);
+
+    public void UnregisterAll() { }
+
+    public bool TryInstallDesktopShortcuts(string couchChord, string deskChord, out string message)
+    {
+        try
+        {
+            string? exePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(exePath))
+            {
+                message = "Could not determine CouchSwitch executable path.";
+                return false;
+            }
+
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string appsDir = Path.Combine(home, ".local", "share", "applications");
+            Directory.CreateDirectory(appsDir);
+
+            string couchDesktop = Path.Combine(appsDir, "couchswitch-couch.desktop");
+            string deskDesktop = Path.Combine(appsDir, "couchswitch-desk.desktop");
+
+            File.WriteAllText(couchDesktop,
+                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Switch to Couch Mode\nExec=\"{exePath}\" --couch\nNoDisplay=true\nCategories=Utility;\n");
+
+            File.WriteAllText(deskDesktop,
+                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Return to Desk Mode\nExec=\"{exePath}\" --desk\nNoDisplay=true\nCategories=Utility;\n");
+
+            string kwrite = LinuxProcessHelper.CommandExists("kwriteconfig6") ? "kwriteconfig6"
+                          : LinuxProcessHelper.CommandExists("kwriteconfig5") ? "kwriteconfig5"
+                          : "";
+
+            if (string.IsNullOrEmpty(kwrite))
+            {
+                message = $"Created desktop entries in {appsDir}. Bind them in your desktop shortcut settings.";
+                return true;
+            }
+
+            string kdeCouch = ConvertToKdeShortcut(couchChord, "Ctrl+Alt+T");
+            string kdeDesk = ConvertToKdeShortcut(deskChord, "Ctrl+Alt+M");
+
+            LinuxProcessHelper.Run(kwrite, new[]
+            {
+                "--file", "kglobalshortcutsrc",
+                "--group", "services",
+                "--group", "couchswitch-couch.desktop",
+                "--key", "_launch",
+                kdeCouch
+            }, 3000);
+
+            LinuxProcessHelper.Run(kwrite, new[]
+            {
+                "--file", "kglobalshortcutsrc",
+                "--group", "services",
+                "--group", "couchswitch-desk.desktop",
+                "--key", "_launch",
+                kdeDesk
+            }, 3000);
+
+            if (LinuxProcessHelper.CommandExists("qdbus6"))
+            {
+                LinuxProcessHelper.Run("qdbus6", new[] { "org.kde.kglobalaccel", "/kglobalaccel", "org.kde.KGlobalAccel.blockGlobalShortcuts", "false" }, 2000);
+            }
+
+            message = $"Registered KDE Plasma shortcuts ({kdeCouch} for Couch, {kdeDesk} for Desk). Re-login or open System Settings -> Shortcuts if needed.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = $"Failed to install desktop shortcuts: {ex.Message}";
+            return false;
+        }
+    }
+
+    private static string ConvertToKdeShortcut(string chord, string fallback)
+    {
+        string raw = string.IsNullOrWhiteSpace(chord) ? fallback : chord.Trim();
+        var parts = raw.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(p => p.ToUpperInvariant() switch
+            {
+                "CTRL" or "CONTROL" => "Ctrl",
+                "ALT" => "Alt",
+                "SHIFT" => "Shift",
+                "WIN" or "WINDOWS" or "SUPER" or "META" => "Meta",
+                _ => p.Length == 1 ? p.ToUpperInvariant() : p
+            });
+        return string.Join('+', parts);
+    }
+
+    public void Dispose() { }
+}

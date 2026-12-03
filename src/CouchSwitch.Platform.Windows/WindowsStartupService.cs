@@ -1,13 +1,14 @@
+using CouchSwitch.Models;
 using Microsoft.Win32;
 
-namespace CouchSwitch.Services;
+namespace CouchSwitch.Platform.Windows;
 
-public static class StartupHelper
+public class WindowsStartupService : IStartupService
 {
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string AppValueName = "CouchSwitch";
 
-    public static bool IsStartupEnabled()
+    public bool IsStartupEnabled()
     {
         try
         {
@@ -20,7 +21,7 @@ public static class StartupHelper
         }
     }
 
-    public static void SetStartupEnabled(bool enabled)
+    public void SetStartupEnabled(bool enabled)
     {
         try
         {

@@ -1,12 +1,10 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
-using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Interop;
-using System.Windows.Media;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using CouchSwitch.Models;
 using CouchSwitch.Services;
 using CouchSwitch.Services.Tv;
@@ -20,8 +18,8 @@ public class SmartPresetRowViewModel
     public bool IsEnabled { get; set; }
     public string UpscalerHint { get; set; } = "";
     public string InstalledBadge { get; set; } = "";
-    public System.Windows.Media.Brush StatusBg { get; set; } = System.Windows.Media.Brushes.Transparent;
-    public System.Windows.Media.Brush StatusFg { get; set; } = System.Windows.Media.Brushes.White;
+    public IBrush StatusBg { get; set; } = Brushes.Transparent;
+    public IBrush StatusFg { get; set; } = Brushes.White;
 }
 
 public class CustomSnapshotRowViewModel
@@ -35,9 +33,6 @@ public class CustomSnapshotRowViewModel
 
 public partial class MainWindow : Window
 {
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
-
     private readonly ModeOrchestrator _orchestrator;
     private readonly ObservableCollection<SmartPresetRowViewModel> _presetRows = new();
     private readonly ObservableCollection<CustomSnapshotRowViewModel> _snapshotRows = new();
@@ -45,7 +40,13 @@ public partial class MainWindow : Window
 
     public bool AllowFullClose { get; set; }
 
-    public MainWindow(ModeOrchestrator orchestrator, ImageSource windowIcon)
+    public MainWindow()
+    {
+        InitializeComponent();
+        _orchestrator = null!;
+    }
+
+    public MainWindow(ModeOrchestrator orchestrator, WindowIcon windowIcon)
     {
         InitializeComponent();
         _orchestrator = orchestrator;
@@ -54,38 +55,27 @@ public partial class MainWindow : Window
         SmartPresetsList.ItemsSource = _presetRows;
         CustomSnapshotsList.ItemsSource = _snapshotRows;
 
-        SourceInitialized += (_, _) => ApplyDarkTitleBar();
-
         _orchestrator.LogAdded += line =>
         {
-            Dispatcher.Invoke(() =>
+            Dispatcher.UIThread.Post(() =>
             {
-                ActivityLogBox.AppendText(line + Environment.NewLine);
-                ActivityLogBox.ScrollToEnd();
+                ActivityLogBox.Text = string.IsNullOrEmpty(ActivityLogBox.Text)
+                    ? line
+                    : $"{ActivityLogBox.Text}{Environment.NewLine}{line}";
+                ActivityLogBox.CaretIndex = ActivityLogBox.Text?.Length ?? 0;
             });
         };
 
         _orchestrator.StateChanged += (mode, busy, _) =>
         {
-            Dispatcher.Invoke(() => UpdateHeaderAndButtons(mode, busy));
+            Dispatcher.UIThread.Post(() => UpdateHeaderAndButtons(mode, busy));
         };
 
         LoadAllIntoUi();
-        _orchestrator.Log("CouchSwitch v1.1 initialized with Hardware-Aware Optimizer.");
+        _orchestrator.Log($"CouchSwitch v2.0.0 initialized on {_orchestrator.Platform.PlatformName} ({_orchestrator.Display.BackendName}).");
     }
 
-    private void ApplyDarkTitleBar()
-    {
-        try
-        {
-            IntPtr hwnd = new WindowInteropHelper(this).Handle;
-            int useDark = 1;
-            DwmSetWindowAttribute(hwnd, 20, ref useDark, sizeof(int));
-        }
-        catch { }
-    }
-
-    protected override void OnClosing(CancelEventArgs e)
+    protected override void OnClosing(WindowClosingEventArgs e)
     {
         if (!AllowFullClose)
         {
@@ -96,17 +86,63 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
+    // ==================== SIDEBAR NAVIGATION ====================
+
+    private void SelectPage(int index)
+    {
+        PageDashboard.IsVisible = index == 0;
+        PageDisplays.IsVisible = index == 1;
+        PageTv.IsVisible = index == 2;
+        PageGames.IsVisible = index == 3;
+
+        BtnNavDashboard.Classes.Set("active", index == 0);
+        BtnNavDisplays.Classes.Set("active", index == 1);
+        BtnNavTv.Classes.Set("active", index == 2);
+        BtnNavGames.Classes.Set("active", index == 3);
+    }
+
+    private void NavDashboard_Click(object? sender, RoutedEventArgs e) => SelectPage(0);
+    private void NavDisplays_Click(object? sender, RoutedEventArgs e) => SelectPage(1);
+    private void NavTv_Click(object? sender, RoutedEventArgs e) => SelectPage(2);
+    private void NavGames_Click(object? sender, RoutedEventArgs e) => SelectPage(3);
+
+    // ==================== INITIALIZATION ====================
+
     private void LoadAllIntoUi()
     {
         var hw = _orchestrator.GameProfiles.Hardware.GetHardwareSummary();
         GpuBadgeText.Text = hw.ShortBadge;
-        GpuBadgeText.ToolTip = $"CPU: {hw.CpuName} ({hw.CpuCores}C/{hw.CpuThreads}T)\nGPU: {hw.GpuName} ({hw.GpuVramGb} GB VRAM, Tier {hw.GpuTier}/5)\nSystem RAM: {hw.SystemRamGb} GB";
+        ToolTip.SetTip(GpuBadgeBorder,
+            $"CPU: {hw.CpuName} ({hw.CpuCores}C/{hw.CpuThreads}T)\nGPU: {hw.GpuName} ({hw.GpuVramGb} GB VRAM, Tier {hw.GpuTier}/5)\nSystem RAM: {hw.SystemRamGb} GB");
 
+        PopulateLauncherOptions();
         RefreshHardwareDropdowns();
         LoadTvTab();
         LoadGamesAndTriggersTab();
         RefreshDashboardSummaries();
         UpdateHeaderAndButtons(_orchestrator.CurrentMode, _orchestrator.IsBusy);
+    }
+
+    private void PopulateLauncherOptions()
+    {
+        CmbLauncher.Items.Clear();
+        CmbLauncher.Items.Add(new ComboBoxItem { Content = "Steam Big Picture", Tag = "SteamBigPicture" });
+        if (OperatingSystem.IsLinux())
+        {
+            CmbLauncher.Items.Add(new ComboBoxItem { Content = "Gamescope + Steam (Console Session)", Tag = "GamescopeSteam" });
+            ChkGamescopeHdr.IsVisible = true;
+        }
+        else
+        {
+            CmbLauncher.Items.Add(new ComboBoxItem { Content = "Playnite Fullscreen", Tag = "Playnite" });
+        }
+        CmbLauncher.Items.Add(new ComboBoxItem { Content = "None (Switch TV Only)", Tag = "None" });
+
+        if (!_orchestrator.Hotkeys.SupportsNativeGlobalHotkeys)
+        {
+            LinuxHotkeyRow.IsVisible = true;
+            TxtLinuxHotkeyHint.Text = _orchestrator.Hotkeys.HotkeySetupHint;
+        }
     }
 
     private void UpdateHeaderAndButtons(OperatingMode mode, bool isBusy)
@@ -117,20 +153,17 @@ public partial class MainWindow : Window
         if (isBusy)
         {
             ModeBadgeText.Text = "SWITCHING...";
-            ModeBadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(138, 138, 138));
-            ModeBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237));
+            ModeBadgeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(138, 138, 138));
         }
         else if (mode == OperatingMode.Couch)
         {
             ModeBadgeText.Text = "COUCH MODE";
-            ModeBadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237));
-            ModeBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237));
+            ModeBadgeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(237, 237, 237));
         }
         else
         {
             ModeBadgeText.Text = "DESK MODE";
-            ModeBadgeBorder.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(58, 58, 58));
-            ModeBadgeText.Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237));
+            ModeBadgeBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(58, 58, 58));
         }
     }
 
@@ -164,11 +197,13 @@ public partial class MainWindow : Window
         DashLauncherStatusText.Text = s.Triggers.Launcher switch
         {
             "SteamBigPicture" => "Steam Big Picture",
+            "GamescopeSteam" => "Gamescope + Steam",
             "Playnite" => "Playnite Fullscreen",
             _ => "None (Desktop)"
         };
 
-        DashHotkeysStatusText.Text = $"{s.Triggers.CouchHotkey} / {s.Triggers.DeskHotkey}";
+        DashBackendStatusText.Text = _orchestrator.Display.BackendName;
+        HotkeyHintSidebar.Text = $"Couch: {s.Triggers.CouchHotkey}\nDesk Panic: {s.Triggers.DeskHotkey}";
         RefreshHardwareOptimizerBanner();
     }
 
@@ -200,11 +235,13 @@ public partial class MainWindow : Window
 
             CmbDeskDisplay.SelectedItem = displays.FirstOrDefault(d =>
                 !string.IsNullOrWhiteSpace(s.Desk.DisplayToken) &&
-                d.Token.Contains(s.Desk.DisplayToken, StringComparison.OrdinalIgnoreCase));
+                (d.Token.Equals(s.Desk.DisplayToken, StringComparison.OrdinalIgnoreCase) ||
+                 d.Token.Contains(s.Desk.DisplayToken, StringComparison.OrdinalIgnoreCase)));
 
             CmbCouchDisplay.SelectedItem = displays.FirstOrDefault(d =>
                 !string.IsNullOrWhiteSpace(s.Couch.DisplayToken) &&
-                d.Token.Contains(s.Couch.DisplayToken, StringComparison.OrdinalIgnoreCase));
+                (d.Token.Equals(s.Couch.DisplayToken, StringComparison.OrdinalIgnoreCase) ||
+                 d.Token.Contains(s.Couch.DisplayToken, StringComparison.OrdinalIgnoreCase)));
 
             TxtDeskToken.Text = s.Desk.DisplayToken;
             TxtDeskWidth.Text = s.Desk.Width.ToString();
@@ -244,7 +281,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void PopulateEdidModesCombo(System.Windows.Controls.ComboBox combo, string token, int curW, int curH, int curHz)
+    private void PopulateEdidModesCombo(ComboBox combo, string token, int curW, int curH, int curHz)
     {
         var modes = _orchestrator.Display.GetSupportedModesForDisplay(token);
         combo.ItemsSource = modes;
@@ -265,7 +302,10 @@ public partial class MainWindow : Window
 
         if (!string.IsNullOrWhiteSpace(tv.HdmiUri))
         {
-            var currentOpt = new List<HdmiInputOption> { new(string.IsNullOrWhiteSpace(tv.HdmiLabel) ? "Configured HDMI" : tv.HdmiLabel, tv.HdmiUri) };
+            var currentOpt = new List<HdmiInputOption>
+            {
+                new(string.IsNullOrWhiteSpace(tv.HdmiLabel) ? "Configured HDMI" : tv.HdmiLabel, tv.HdmiUri)
+            };
             CmbHdmiInputs.ItemsSource = currentOpt;
             CmbHdmiInputs.SelectedIndex = 0;
         }
@@ -302,11 +342,12 @@ public partial class MainWindow : Window
         SelectComboByTag(CmbLauncher, s.Triggers.Launcher);
         TxtCouchHotkey.Text = s.Triggers.CouchHotkey;
         TxtDeskHotkey.Text = s.Triggers.DeskHotkey;
+        ChkGamescopeHdr.IsChecked = s.Triggers.GamescopeEnableHdr;
         ChkAutoRevertExit.IsChecked = s.Triggers.AutoRevertOnLauncherExit;
         ChkControllerChord.IsChecked = s.Triggers.EnableControllerChord;
         ChkControllerAutoConnect.IsChecked = s.Triggers.AutoSwitchOnControllerConnect;
         ChkStartMinimized.IsChecked = s.Triggers.StartMinimizedToTray;
-        ChkStartWithWindows.IsChecked = StartupHelper.IsStartupEnabled() || s.Triggers.StartWithWindows;
+        ChkStartWithOs.IsChecked = _orchestrator.Startup.IsStartupEnabled() || s.Triggers.StartWithWindows;
     }
 
     private void ReloadSmartPresetRows()
@@ -326,11 +367,11 @@ public partial class MainWindow : Window
                 UpscalerHint = status.UpscalerHint,
                 InstalledBadge = status.IsInstalled ? "Detected" : "Not Installed",
                 StatusBg = status.IsInstalled
-                    ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(26, 26, 26))
-                    : new SolidColorBrush(System.Windows.Media.Color.FromRgb(17, 17, 17)),
+                    ? new SolidColorBrush(Color.FromRgb(26, 26, 26))
+                    : new SolidColorBrush(Color.FromRgb(17, 17, 17)),
                 StatusFg = status.IsInstalled
-                    ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(237, 237, 237))
-                    : new SolidColorBrush(System.Windows.Media.Color.FromRgb(102, 102, 102))
+                    ? new SolidColorBrush(Color.FromRgb(237, 237, 237))
+                    : new SolidColorBrush(Color.FromRgb(102, 102, 102))
             });
         }
     }
@@ -355,27 +396,27 @@ public partial class MainWindow : Window
 
     // ==================== EVENT HANDLERS ====================
 
-    private async void BtnSwitchCouch_Click(object sender, RoutedEventArgs e) =>
+    private async void BtnSwitchCouch_Click(object? sender, RoutedEventArgs e) =>
         await _orchestrator.SwitchToCouchAsync("Dashboard Button");
 
-    private async void BtnSwitchDesk_Click(object sender, RoutedEventArgs e) =>
+    private async void BtnSwitchDesk_Click(object? sender, RoutedEventArgs e) =>
         await _orchestrator.SwitchToDeskAsync("Dashboard Button");
 
-    private void ClearLog_Click(object sender, RoutedEventArgs e) => ActivityLogBox.Clear();
+    private void ClearLog_Click(object? sender, RoutedEventArgs e) => ActivityLogBox.Text = "";
 
-    private void QuitApp_Click(object sender, RoutedEventArgs e)
+    private void QuitApp_Click(object? sender, RoutedEventArgs e)
     {
-        if (System.Windows.Application.Current is App app)
+        if (Application.Current is App app)
             app.ExitCleanly();
     }
 
-    private void RefreshHardware_Click(object sender, RoutedEventArgs e)
+    private void RefreshHardware_Click(object? sender, RoutedEventArgs e)
     {
         RefreshHardwareDropdowns();
         _orchestrator.Log("Refreshed connected displays, EDID modes, and audio playback devices.");
     }
 
-    private void CmbDeskDisplay_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CmbDeskDisplay_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_suppressUiEvents || CmbDeskDisplay.SelectedItem is not DisplayTargetItem item) return;
         TxtDeskToken.Text = item.Token;
@@ -393,7 +434,7 @@ public partial class MainWindow : Window
         finally { _suppressUiEvents = false; }
     }
 
-    private void CmbCouchDisplay_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CmbCouchDisplay_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_suppressUiEvents || CmbCouchDisplay.SelectedItem is not DisplayTargetItem item) return;
         TxtCouchToken.Text = item.Token;
@@ -408,12 +449,12 @@ public partial class MainWindow : Window
                 TxtCouchHz.Text = item.NativeHz.ToString();
             }
 
-            // Auto-select matching TV HDMI audio endpoint (even if currently in Standby!)
             if (CmbCouchAudio.ItemsSource is IEnumerable<AudioEndpointItem> couchAudios && !string.IsNullOrWhiteSpace(item.FriendlyName))
             {
                 var matchedAudio = couchAudios.FirstOrDefault(a =>
                     a.Id != AudioEndpointItem.AutoTvHdmiId &&
-                    a.Name.Contains(item.FriendlyName, StringComparison.OrdinalIgnoreCase));
+                    (a.Name.Contains(item.FriendlyName, StringComparison.OrdinalIgnoreCase) ||
+                     a.Name.Contains("HDMI", StringComparison.OrdinalIgnoreCase)));
                 if (matchedAudio != null)
                     CmbCouchAudio.SelectedItem = matchedAudio;
             }
@@ -421,7 +462,7 @@ public partial class MainWindow : Window
         finally { _suppressUiEvents = false; }
     }
 
-    private void CmbDeskModes_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CmbDeskModes_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_suppressUiEvents || CmbDeskModes.SelectedItem is not DisplayResolutionMode mode) return;
         TxtDeskWidth.Text = mode.Width.ToString();
@@ -429,7 +470,7 @@ public partial class MainWindow : Window
         TxtDeskHz.Text = mode.RefreshRate.ToString();
     }
 
-    private void CmbCouchModes_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CmbCouchModes_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_suppressUiEvents || CmbCouchModes.SelectedItem is not DisplayResolutionMode mode) return;
         TxtCouchWidth.Text = mode.Width.ToString();
@@ -437,9 +478,9 @@ public partial class MainWindow : Window
         TxtCouchHz.Text = mode.RefreshRate.ToString();
     }
 
-    private void AutoDetectDeskNative_Click(object sender, RoutedEventArgs e)
+    private void AutoDetectDeskNative_Click(object? sender, RoutedEventArgs e)
     {
-        var modes = _orchestrator.Display.GetSupportedModesForDisplay(TxtDeskToken.Text.Trim());
+        var modes = _orchestrator.Display.GetSupportedModesForDisplay((TxtDeskToken.Text ?? "").Trim());
         var best = modes.FirstOrDefault(m => m.IsNative) ?? modes.FirstOrDefault();
         if (best != null)
         {
@@ -449,9 +490,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void AutoDetectCouchNative_Click(object sender, RoutedEventArgs e)
+    private void AutoDetectCouchNative_Click(object? sender, RoutedEventArgs e)
     {
-        var modes = _orchestrator.Display.GetSupportedModesForDisplay(TxtCouchToken.Text.Trim());
+        var modes = _orchestrator.Display.GetSupportedModesForDisplay((TxtCouchToken.Text ?? "").Trim());
         var best = modes.FirstOrDefault(m => m.IsNative) ?? modes.FirstOrDefault();
         if (best != null)
         {
@@ -461,16 +502,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private void PresetDesk1080_Click(object sender, RoutedEventArgs e) { TxtDeskWidth.Text = "1920"; TxtDeskHeight.Text = "1080"; }
-    private void PresetDesk1440_Click(object sender, RoutedEventArgs e) { TxtDeskWidth.Text = "2560"; TxtDeskHeight.Text = "1440"; }
-    private void PresetDesk4K_Click(object sender, RoutedEventArgs e) { TxtDeskWidth.Text = "3840"; TxtDeskHeight.Text = "2160"; }
+    private void PresetDesk1080_Click(object? sender, RoutedEventArgs e) { TxtDeskWidth.Text = "1920"; TxtDeskHeight.Text = "1080"; }
+    private void PresetDesk1440_Click(object? sender, RoutedEventArgs e) { TxtDeskWidth.Text = "2560"; TxtDeskHeight.Text = "1440"; }
+    private void PresetDesk4K_Click(object? sender, RoutedEventArgs e) { TxtDeskWidth.Text = "3840"; TxtDeskHeight.Text = "2160"; }
 
-    private void PresetCouch1080_Click(object sender, RoutedEventArgs e) { TxtCouchWidth.Text = "1920"; TxtCouchHeight.Text = "1080"; TxtCouchHz.Text = "60"; }
-    private void PresetCouch1440_Click(object sender, RoutedEventArgs e) { TxtCouchWidth.Text = "2560"; TxtCouchHeight.Text = "1440"; TxtCouchHz.Text = "120"; }
-    private void PresetCouch4K60_Click(object sender, RoutedEventArgs e) { TxtCouchWidth.Text = "3840"; TxtCouchHeight.Text = "2160"; TxtCouchHz.Text = "60"; }
-    private void PresetCouch4K120_Click(object sender, RoutedEventArgs e) { TxtCouchWidth.Text = "3840"; TxtCouchHeight.Text = "2160"; TxtCouchHz.Text = "120"; }
+    private void PresetCouch1080_Click(object? sender, RoutedEventArgs e) { TxtCouchWidth.Text = "1920"; TxtCouchHeight.Text = "1080"; TxtCouchHz.Text = "60"; }
+    private void PresetCouch1440_Click(object? sender, RoutedEventArgs e) { TxtCouchWidth.Text = "2560"; TxtCouchHeight.Text = "1440"; TxtCouchHz.Text = "120"; }
+    private void PresetCouch4K60_Click(object? sender, RoutedEventArgs e) { TxtCouchWidth.Text = "3840"; TxtCouchHeight.Text = "2160"; TxtCouchHz.Text = "60"; }
+    private void PresetCouch4K120_Click(object? sender, RoutedEventArgs e) { TxtCouchWidth.Text = "3840"; TxtCouchHeight.Text = "2160"; TxtCouchHz.Text = "120"; }
 
-    private void CmbOptimizationPref_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CmbOptimizationPref_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (_suppressUiEvents) return;
         _orchestrator.Settings.OptimizationPreference = GetSelectedTag(CmbOptimizationPref, "Auto");
@@ -478,11 +519,11 @@ public partial class MainWindow : Window
         ReloadSmartPresetRows();
     }
 
-    private void SaveDisplaysAndAudio_Click(object sender, RoutedEventArgs e)
+    private void SaveDisplaysAndAudio_Click(object? sender, RoutedEventArgs e)
     {
         var s = _orchestrator.Settings;
 
-        s.Desk.DisplayToken = TxtDeskToken.Text.Trim();
+        s.Desk.DisplayToken = (TxtDeskToken.Text ?? "").Trim();
         if (CmbDeskDisplay.SelectedItem is DisplayTargetItem dDisp)
             s.Desk.DisplayName = dDisp.FriendlyName;
         if (int.TryParse(TxtDeskWidth.Text, out int dw)) s.Desk.Width = Math.Clamp(dw, 640, 15360);
@@ -494,7 +535,7 @@ public partial class MainWindow : Window
             s.Desk.AudioDeviceName = dAud.Name;
         }
 
-        s.Couch.DisplayToken = TxtCouchToken.Text.Trim();
+        s.Couch.DisplayToken = (TxtCouchToken.Text ?? "").Trim();
         if (CmbCouchDisplay.SelectedItem is DisplayTargetItem cDisp)
             s.Couch.DisplayName = cDisp.FriendlyName;
         if (int.TryParse(TxtCouchWidth.Text, out int cw)) s.Couch.Width = Math.Clamp(cw, 640, 15360);
@@ -513,7 +554,7 @@ public partial class MainWindow : Window
         _orchestrator.Log("Saved Display & Audio profiles and updated Smart Game Optimization targets.");
     }
 
-    private async void BtnScanTv_Click(object sender, RoutedEventArgs e)
+    private async void BtnScanTv_Click(object? sender, RoutedEventArgs e)
     {
         BtnScanTv.IsEnabled = false;
         try
@@ -530,7 +571,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CmbDiscoveredTvs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CmbDiscoveredTvs_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (CmbDiscoveredTvs.SelectedItem is DiscoveredTvDevice dev)
         {
@@ -541,16 +582,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void BtnDownloadAdb_Click(object sender, RoutedEventArgs e)
+    private async void BtnDownloadAdb_Click(object? sender, RoutedEventArgs e)
     {
         BtnDownloadAdb.IsEnabled = false;
         try
         {
             var progress = new Progress<string>(msg => TxtTvWizardFeedback.Text = msg);
-            string adbExe = await _orchestrator.AndroidTv.DownloadOfficialAdbAsync(progress);
-            if (File.Exists(adbExe))
+            string adbBin = await _orchestrator.AndroidTv.DownloadOfficialAdbAsync(progress);
+            if (File.Exists(adbBin))
             {
-                _orchestrator.Settings.Tv.AdbPath = adbExe;
+                _orchestrator.Settings.Tv.AdbPath = adbBin;
                 _orchestrator.Settings.Save();
                 UpdateAdbStatusLabel();
                 _orchestrator.Log("Downloaded official Google Android Platform-Tools (ADB).");
@@ -566,7 +607,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void BtnPairTv_Click(object sender, RoutedEventArgs e)
+    private async void BtnPairTv_Click(object? sender, RoutedEventArgs e)
     {
         BtnPairTv.IsEnabled = false;
         try
@@ -588,18 +629,18 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CmbHdmiInputs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void CmbHdmiInputs_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         if (CmbHdmiInputs.SelectedItem is HdmiInputOption opt)
             TxtHdmiUri.Text = opt.Uri;
     }
 
-    private void SaveTvSettings_Click(object sender, RoutedEventArgs e)
+    private void SaveTvSettings_Click(object? sender, RoutedEventArgs e)
     {
         SyncTvFieldsToSettings();
         _orchestrator.Settings.Save();
         RefreshDashboardSummaries();
-        TxtTvWizardFeedback.Text = "Smart TV settings saved!";
+        TxtTvWizardFeedback.Text = "Smart TV settings saved.";
         _orchestrator.Log("Saved Smart TV (Virtual HDMI-CEC) configuration.");
     }
 
@@ -607,73 +648,78 @@ public partial class MainWindow : Window
     {
         var tv = _orchestrator.Settings.Tv;
         tv.ControllerType = GetSelectedTag(CmbTvControllerType, "AndroidTv");
-        tv.FriendlyName = TxtTvName.Text.Trim();
-        tv.IpAddress = TxtTvIp.Text.Trim();
-        tv.MacAddress = TxtTvMac.Text.Trim();
-        tv.HdmiUri = TxtHdmiUri.Text.Trim();
+        tv.FriendlyName = (TxtTvName.Text ?? "").Trim();
+        tv.IpAddress = (TxtTvIp.Text ?? "").Trim();
+        tv.MacAddress = (TxtTvMac.Text ?? "").Trim();
+        tv.HdmiUri = (TxtHdmiUri.Text ?? "").Trim();
         if (CmbHdmiInputs.SelectedItem is HdmiInputOption opt)
             tv.HdmiLabel = opt.Label;
         tv.WakeTvOnCouch = ChkWakeTv.IsChecked == true;
         tv.SleepTvOnDesk = ChkSleepTv.IsChecked == true;
     }
 
-    private async void BtnTestWakeTv_Click(object sender, RoutedEventArgs e)
+    private async void BtnTestWakeTv_Click(object? sender, RoutedEventArgs e)
     {
         SyncTvFieldsToSettings();
         TxtTvWizardFeedback.Text = "Sending Wake-on-LAN & HDMI input command...";
         await _orchestrator.AndroidTv.WakeAndSwitchInputAsync(_orchestrator.Settings.Tv);
-        TxtTvWizardFeedback.Text = "Wake & HDMI switch command sent!";
+        TxtTvWizardFeedback.Text = "Wake & HDMI switch command sent.";
     }
 
-    private async void BtnTestSleepTv_Click(object sender, RoutedEventArgs e)
+    private async void BtnTestSleepTv_Click(object? sender, RoutedEventArgs e)
     {
         SyncTvFieldsToSettings();
         TxtTvWizardFeedback.Text = "Sending ADB Sleep command...";
         await _orchestrator.AndroidTv.SleepTvAsync(_orchestrator.Settings.Tv);
-        TxtTvWizardFeedback.Text = "Sleep command sent!";
+        TxtTvWizardFeedback.Text = "Sleep command sent.";
     }
 
-    private void OpenProfilesFolder_Click(object sender, RoutedEventArgs e)
+    private void OpenProfilesFolder_Click(object? sender, RoutedEventArgs e)
     {
         string folder = Path.Combine(AppContext.BaseDirectory, "game-profiles");
         if (!Directory.Exists(folder))
             folder = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "game-profiles"));
-        Directory.CreateDirectory(folder);
-        Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+        _orchestrator.Platform.OpenFolderInFileManager(folder);
     }
 
-    private void AddCustomSnapshot_Click(object sender, RoutedEventArgs e)
+    private async void AddCustomSnapshot_Click(object? sender, RoutedEventArgs e)
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = "Select Game Graphics Config File (.xml, .json, .ini, .cfg)",
-            Filter = "Game Config Files (*.xml;*.json;*.ini;*.cfg;*.txt)|*.xml;*.json;*.ini;*.cfg;*.txt|All Files (*.*)|*.*"
-        };
-
-        if (dlg.ShowDialog(this) == true)
-        {
-            string guessedGame = Directory.GetParent(dlg.FileName)?.Name ?? Path.GetFileNameWithoutExtension(dlg.FileName);
-            _orchestrator.Settings.CustomSnapshots.Add(new CustomGameSnapshot
+            AllowMultiple = false,
+            FileTypeFilter = new[]
             {
-                GameName = guessedGame,
-                ConfigFilePath = dlg.FileName,
-                Enabled = true
-            });
-            _orchestrator.Settings.Save();
-            RefreshCustomSnapshotRows();
-            _orchestrator.Log($"Added custom game config tracker for {guessedGame}.");
-        }
+                new FilePickerFileType("Game Config Files") { Patterns = new[] { "*.xml", "*.json", "*.ini", "*.cfg", "*.txt", "*.lsx", "*.settings" } },
+                FilePickerFileTypes.All
+            }
+        });
+
+        var picked = files.FirstOrDefault();
+        string? filePath = picked?.TryGetLocalPath();
+        if (string.IsNullOrWhiteSpace(filePath)) return;
+
+        string guessedGame = Directory.GetParent(filePath)?.Name ?? Path.GetFileNameWithoutExtension(filePath);
+        _orchestrator.Settings.CustomSnapshots.Add(new CustomGameSnapshot
+        {
+            GameName = guessedGame,
+            ConfigFilePath = filePath,
+            Enabled = true
+        });
+        _orchestrator.Settings.Save();
+        RefreshCustomSnapshotRows();
+        _orchestrator.Log($"Added custom game config tracker for {guessedGame}.");
     }
 
-    private void CaptureDeskSnapshot_Click(object sender, RoutedEventArgs e)
+    private void CaptureDeskSnapshot_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.Button btn && btn.Tag is string id)
+        if (sender is Button btn && btn.Tag is string id)
             CaptureCustomSnapshotById(id, couchMode: false);
     }
 
-    private void CaptureCouchSnapshot_Click(object sender, RoutedEventArgs e)
+    private void CaptureCouchSnapshot_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.Button btn && btn.Tag is string id)
+        if (sender is Button btn && btn.Tag is string id)
             CaptureCustomSnapshotById(id, couchMode: true);
     }
 
@@ -682,15 +728,14 @@ public partial class MainWindow : Window
         var snap = _orchestrator.Settings.CustomSnapshots.FirstOrDefault(s => s.Id == id);
         if (snap == null) return;
 
-        bool ok = _orchestrator.GameProfiles.CaptureSnapshot(snap, couchMode, out string msg);
+        _orchestrator.GameProfiles.CaptureSnapshot(snap, couchMode, out string msg);
         _orchestrator.Log(msg);
         RefreshCustomSnapshotRows();
-        System.Windows.MessageBox.Show(this, msg, "CouchSwitch Snapshot", MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
     }
 
-    private void RemoveSnapshot_Click(object sender, RoutedEventArgs e)
+    private void RemoveSnapshot_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.Button btn && btn.Tag is string id)
+        if (sender is Button btn && btn.Tag is string id)
         {
             _orchestrator.Settings.CustomSnapshots.RemoveAll(s => s.Id == id);
             _orchestrator.Settings.Save();
@@ -698,7 +743,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SaveGamesAndTriggers_Click(object sender, RoutedEventArgs e)
+    private void InstallDesktopShortcuts_Click(object? sender, RoutedEventArgs e)
+    {
+        string couch = string.IsNullOrWhiteSpace(TxtCouchHotkey.Text) ? "Ctrl+Alt+T" : TxtCouchHotkey.Text.Trim();
+        string desk = string.IsNullOrWhiteSpace(TxtDeskHotkey.Text) ? "Ctrl+Alt+M" : TxtDeskHotkey.Text.Trim();
+        _orchestrator.Hotkeys.TryInstallDesktopShortcuts(couch, desk, out string msg);
+        TxtLinuxHotkeyHint.Text = msg;
+        _orchestrator.Log(msg);
+    }
+
+    private void SaveGamesAndTriggers_Click(object? sender, RoutedEventArgs e)
     {
         var s = _orchestrator.Settings;
 
@@ -717,20 +771,21 @@ public partial class MainWindow : Window
         s.Triggers.Launcher = GetSelectedTag(CmbLauncher, "SteamBigPicture");
         s.Triggers.CouchHotkey = string.IsNullOrWhiteSpace(TxtCouchHotkey.Text) ? "Ctrl+Alt+T" : TxtCouchHotkey.Text.Trim();
         s.Triggers.DeskHotkey = string.IsNullOrWhiteSpace(TxtDeskHotkey.Text) ? "Ctrl+Alt+M" : TxtDeskHotkey.Text.Trim();
+        s.Triggers.GamescopeEnableHdr = ChkGamescopeHdr.IsChecked == true;
         s.Triggers.AutoRevertOnLauncherExit = ChkAutoRevertExit.IsChecked == true;
         s.Triggers.EnableControllerChord = ChkControllerChord.IsChecked == true;
         s.Triggers.AutoSwitchOnControllerConnect = ChkControllerAutoConnect.IsChecked == true;
         s.Triggers.StartMinimizedToTray = ChkStartMinimized.IsChecked == true;
-        s.Triggers.StartWithWindows = ChkStartWithWindows.IsChecked == true;
+        s.Triggers.StartWithWindows = ChkStartWithOs.IsChecked == true;
 
-        StartupHelper.SetStartupEnabled(s.Triggers.StartWithWindows);
+        _orchestrator.Startup.SetStartupEnabled(s.Triggers.StartWithWindows);
         s.Save();
         _orchestrator.ReloadTriggerBindings();
         RefreshDashboardSummaries();
         _orchestrator.Log("Saved Hardware Optimization Strategy, Game Profiles & Triggers.");
     }
 
-    private static void SelectComboByTag(System.Windows.Controls.ComboBox combo, string tagValue)
+    private static void SelectComboByTag(ComboBox combo, string tagValue)
     {
         foreach (var item in combo.Items)
         {
@@ -743,7 +798,7 @@ public partial class MainWindow : Window
         if (combo.Items.Count > 0) combo.SelectedIndex = 0;
     }
 
-    private static string GetSelectedTag(System.Windows.Controls.ComboBox combo, string fallback)
+    private static string GetSelectedTag(ComboBox combo, string fallback)
     {
         if (combo.SelectedItem is ComboBoxItem cbi && cbi.Tag != null)
             return cbi.Tag.ToString()!;

@@ -2,6 +2,12 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CouchSwitch.Core", "src\CouchSwitch.Core\CouchSwitch.Core.csproj", "{B4C6A3D2-5E19-4C8B-A4E2-1F9D8B7C6A10}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CouchSwitch.Platform.Linux", "src\CouchSwitch.Platform.Linux\CouchSwitch.Platform.Linux.csproj", "{C5D7B4E3-6F2A-4D9C-B5F3-2A0E9C8D7B21}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CouchSwitch.Platform.Windows", "src\CouchSwitch.Platform.Windows\CouchSwitch.Platform.Windows.csproj", "{D6E8C5F4-703B-4E0D-C604-3B1F0D9E8C32}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CouchSwitch", "src\CouchSwitch\CouchSwitch.csproj", "{8B4F29E5-7D24-4A3F-98C2-5E1B84F0D321}"
 EndProject
 Global
@@ -10,6 +16,18 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B4C6A3D2-5E19-4C8B-A4E2-1F9D8B7C6A10}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4C6A3D2-5E19-4C8B-A4E2-1F9D8B7C6A10}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4C6A3D2-5E19-4C8B-A4E2-1F9D8B7C6A10}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4C6A3D2-5E19-4C8B-A4E2-1F9D8B7C6A10}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C5D7B4E3-6F2A-4D9C-B5F3-2A0E9C8D7B21}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C5D7B4E3-6F2A-4D9C-B5F3-2A0E9C8D7B21}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C5D7B4E3-6F2A-4D9C-B5F3-2A0E9C8D7B21}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C5D7B4E3-6F2A-4D9C-B5F3-2A0E9C8D7B21}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D6E8C5F4-703B-4E0D-C604-3B1F0D9E8C32}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D6E8C5F4-703B-4E0D-C604-3B1F0D9E8C32}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D6E8C5F4-703B-4E0D-C604-3B1F0D9E8C32}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D6E8C5F4-703B-4E0D-C604-3B1F0D9E8C32}.Release|Any CPU.Build.0 = Release|Any CPU
 		{8B4F29E5-7D24-4A3F-98C2-5E1B84F0D321}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{8B4F29E5-7D24-4A3F-98C2-5E1B84F0D321}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8B4F29E5-7D24-4A3F-98C2-5E1B84F0D321}.Release|Any CPU.ActiveCfg = Release|Any CPU

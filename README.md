@@ -1,141 +1,116 @@
 # CouchSwitch
 
-**Turn a Windows PC into a one-click living room console for any TV — featuring Virtual HDMI-CEC, exclusive Win32 display topology switching, native CoreAudio routing, and hardware-aware game configuration.**
+**Turn a Linux or Windows PC into a one-click living room console for any TV — featuring Virtual HDMI-CEC, exclusive display topology switching, native audio routing, and hardware-aware game configuration.**
 
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(x64)-0EA5E9?style=flat-square)](#)
-[![Runtime](https://img.shields.io/badge/.NET-8.0%20WPF-6366F1?style=flat-square)](#)
-[![License: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20(x64)-111111?style=flat-square)](#)
+[![Runtime](https://img.shields.io/badge/.NET-8.0%20Avalonia-222222?style=flat-square)](#)
+[![License: MIT](https://img.shields.io/badge/License-MIT-333333?style=flat-square)](LICENSE)
 
 ---
 
 ## Overview
 
-Connecting a gaming PC to both a desk monitor and a television (`1080p`, `1440p`, or `4K` at `60Hz`–`144Hz+`) introduces several operating system limitations on Windows:
+Connecting a gaming PC to both a desk monitor and a television (`1080p`, `1440p`, or `4K` at `60Hz`–`144Hz+`) introduces several operating system limitations on both Linux and Windows:
 
 1. **No GPU HDMI-CEC Support:** Desktop graphics cards do not support HDMI-CEC. Unlike dedicated consoles, a PC cannot natively wake a television from standby, switch it to the correct HDMI input, or put it back to sleep after a gaming session.
-2. **Unreliable Display Switching on Windows 11:** Using extended desktop or `DisplaySwitch.exe` frequently leaves applications stranded on inactive monitors, causes games to launch on the wrong display, or fails to negotiate fractional EDID refresh rates (`59.94Hz` vs. `60Hz`).
+2. **Unreliable Display & Audio Switching:** Extended desktop layouts frequently open fullscreen games on the wrong screen, drop high-refresh desk modes (`144Hz`–`300Hz`), or leave audio routed to desk headphones while gaming on the TV.
 3. **Display and Hardware Graphics Mismatches:** Graphics settings tuned for a desk monitor rarely match the pixel demand of a television. Moving between a `1080p` monitor and a `4K` TV — or running demanding titles on mid-range VRAM — typically requires manually reconfiguring resolution, upscaling (DLSS, FSR, XeSS), ray tracing, and texture budgets before every session.
 
-**CouchSwitch** resolves these issues in a standalone, single-file Windows executable with zero external runtime dependencies.
+**CouchSwitch v2.0** resolves these issues in a cross-platform, self-contained executable for **Linux** (KDE Plasma Wayland primary, plus Hyprland, wlroots, and X11) and **Windows 10/11**.
 
-> **Supported Display Topology & Roadmap:** CouchSwitch is currently designed for **single-PC setups connected to one desk monitor and one television** (exclusive one-to-one display switching). Built-in multi-monitor workstation restoration and multi-TV support are planned for an upcoming release.
+> **Supported Display Topology:** CouchSwitch is currently designed for single-PC setups connected to one desk monitor and one television (exclusive one-to-one display switching).
 
 ---
 
 ## Core Capabilities
 
 ### Virtual HDMI-CEC over LAN
-- **Android TV / Google TV Driver:** Wakes compatible televisions (TCL, Sony Bravia, Hisense, Philips, Xiaomi, Nvidia Shield) via Wake-on-LAN magic packets and Android Debug Bridge (ADB), switches directly to the PC's HDMI input, and places the TV into standby when returning to Desk Mode.
-- **Automated Provisioning:** Includes a built-in downloader for official Google Android Platform-Tools, a local subnet scanner (Google Cast port `8008` and ADB port `5555`), and an automatic `dumpsys tv_input` parser to identify hardware HDMI passthrough URIs.
+- **Android TV / Google TV Driver:** Wakes compatible televisions (TCL, Sony Bravia, Hisense, Philips, Xiaomi, Nvidia Shield) via Wake-on-LAN magic packets and Android Debug Bridge (ADB), retries ADB connection across Suspend-to-RAM network renegotiation, switches directly to the PC's HDMI input, and places the TV into standby when returning to Desk Mode.
+- **Automated Provisioning:** Includes a cross-platform downloader for official Google Android Platform-Tools, a local subnet scanner (Google Cast port `8008` and ADB port `5555`), ARP/neighbor MAC discovery, and an automatic `dumpsys tv_input` parser to identify hardware HDMI passthrough URIs.
 - **Display-Only Mode:** Works with any standard non-smart TV, monitor, or projector by setting the Smart TV driver to `None`.
 
-### Exclusive Win32 Display and EDID Engine
-- **Hardware-Token Topology Switching:** Uses Win32 Connecting and Configuring Displays (CCD) APIs (`QueryDisplayConfig` and `SetDisplayConfig` with `QDC_ALL_PATHS`) matched against EDID hardware identifiers. The inactive display is disabled at the topology level so fullscreen applications cannot open on the wrong screen.
-- **Native EDID Mode Discovery:** Queries `DISPLAYCONFIG_TARGET_PREFERRED_MODE` and `EnumDisplaySettings` to detect each screen's native resolution and supported refresh rates automatically (`720p`, `1080p`, `1440p`, `4K 60Hz`, `4K 120Hz+`, and Ultrawide).
+### Exclusive Display & EDID Engine
+- **Linux (`CouchSwitch.Platform.Linux`):**
+  - **KDE Plasma (Wayland / X11):** Primary backend via `kscreen-doctor -j` structured JSON mode selection, atomic exclusive switching, and refresh-rate lock verification.
+  - **Multi-Compositor Fallbacks:** Supports **Hyprland** (`hyprctl`), **wlroots** (`wlr-randr`), and **X11** (`xrandr`).
+  - **Direct EDID Naming:** Reads hardware monitor names directly from `/sys/class/drm/card*-*/edid`.
+- **Windows (`CouchSwitch.Platform.Windows`):**
+  - Uses Win32 Connecting and Configuring Displays (CCD) APIs (`QueryDisplayConfig` and `SetDisplayConfig` with `QDC_ALL_PATHS`) matched against EDID hardware tokens, plus `DISPLAYCONFIG_TARGET_PREFERRED_MODE` and `EnumDisplaySettings`.
 
-### Native CoreAudio Routing
-- Uses Windows CoreAudio COM interfaces (`IMMDeviceEnumerator` and `IPolicyConfig`) to switch default playback endpoints across all three Windows audio roles (`Console`, `Multimedia`, and `Communications`) without third-party command-line tools.
+### Native Audio Routing
+- **Linux (PipeWire / PulseAudio):** Routes audio via `pactl`, activates available HDMI card profiles when waking a standby TV, sets the default sink, and migrates all active playback streams immediately.
+- **Windows (CoreAudio COM):** Switches default playback endpoints across `Console`, `Multimedia`, and `Communications` roles via `IMMDeviceEnumerator` and `IPolicyConfig`.
 
-### Hardware-Aware Game Optimization
-- **System Profiling:** Evaluates GPU model tier, true 64-bit dedicated VRAM capacity (read from the Windows Display Class registry to avoid 32-bit WMI `4GB` truncation), CPU core/thread count (including `X3D` V-Cache detection), and total system RAM.
-- **Dynamic Pixel-Demand Matching:** Compares hardware capability against the target screen's pixel load (`Width x Height x RefreshRate`) on both Desk and Couch profiles to select one of four rendering tiers:
-  - `NativeUltra`: Native resolution without upscaling, high/ultra presets, and ray tracing enabled on capable hardware.
-  - `QualityUpscale`: Vendor-matched upscaling (`DLSS`, `FSR`, or `XeSS` in Quality mode) with heavy ray tracing disabled where necessary to maintain 60+ FPS.
-  - `BalancedUpscale`: Balanced upscaling for mid-range GPUs on 4K displays or high-end GPUs targeting `4K 120Hz`.
-  - `PerformanceUpscale`: Aggressive upscaling (e.g., `1080p` internal rendering scaled to `4K`) paired with VRAM/RAM texture guardrails to prevent stuttering on 6–8 GB GPUs.
-- **Universal Config Snapshots:** For any game without a built-in rule file, users can register the game's configuration file (`.xml`, `.ini`, `.cfg`, `.json`) and capture separate Desk and Couch snapshots that swap automatically on mode transitions.
+### Hardware-Aware Game Optimization & Proton Support
+- **Cross-Platform System Profiling:** Reads GPU model tier, dedicated VRAM (`/sys/class/drm/card*/device/mem_info_vram_total` or `nvidia-smi` on Linux; 64-bit Display Class registry on Windows), CPU core/thread count (including `X3D` V-Cache detection), and total system RAM.
+- **Automatic Steam Proton `compatdata` Mapping (Linux):** Automatically parses Steam `libraryfolders.vdf` (native and Flatpak Steam, plus Heroic/Lutris prefixes) and maps all **26 built-in game profiles** directly into each game's `compatdata/<appid>/pfx/drive_c/users/steamuser` directory with case-insensitive path resolution.
+- **Dynamic Pixel-Demand Matching:** Evaluates `Width x Height x RefreshRate` against GPU/VRAM/CPU/RAM to select `NativeUltra`, `QualityUpscale`, `BalancedUpscale`, or `PerformanceUpscale` with vendor-matched upscaling (`DLSS`, `FSR`, `XeSS`) and VRAM texture guardrails.
+- **Universal Config Snapshots:** Capture and automatically swap Desk and Couch config files (`.xml`, `.ini`, `.cfg`, `.json`) for any other game.
 
-### Input Triggers and Session Monitoring
-- **Global Win32 Hotkeys:** Registers low-level `HWND_MESSAGE` hotkeys (`Ctrl+Alt+T` for Couch Mode and `Ctrl+Alt+M` as an instant Desk Mode recovery shortcut) that function reliably even when minimized to the system tray.
-- **Controller Chord & Detection:** Supports toggling modes by holding `Start + Back` (`Options + Share` on DualSense) for 1.5 seconds via XInput, plus optional auto-switching when an XInput or Sony DualSense/DualShock HID controller connects.
-- **Frontend Lifecycle Watcher:** Launches **Steam Big Picture** or **Playnite Fullscreen** and monitors active game processes, automatically reverting to Desk Mode and putting the TV to sleep when the frontend and all games exit.
+### Triggers, CLI & Session Monitoring
+- **CLI & IPC Control:** Run `CouchSwitch --couch`, `--desk`, `--toggle`, `--status`, or `--probe`. If the background GUI/tray instance is running, CLI flags forward over local IPC (Unix domain socket on Linux, named pipe on Windows); otherwise they execute standalone headless.
+- **Global Hotkeys:**
+  - **Linux (Wayland/KDE Plasma):** Built-in one-click KDE Plasma Global Shortcuts installer (`kglobalshortcutsrc` + `.desktop` actions) or custom compositor bindings pointing to `CouchSwitch --couch` / `--desk` / `--toggle`.
+  - **Windows:** Native Win32 `RegisterHotKey` (`Ctrl+Alt+T` / `Ctrl+Alt+M`).
+- **Gamepad Automation:** Detects Start+Back (`Options+Share`) 1.5s chord and controller connect events via `/dev/input/js*` on Linux (with automatic sim-racing wheel/shifter/pedal filtering) and XInput/RawInput on Windows.
+- **Console Launchers & Auto-Revert:** Supports **Steam Big Picture**, **Gamescope + Steam** (Linux, with optional `--hdr-enabled`), and **Playnite Fullscreen** (Windows). Monitors active games (including Linux Steam `reaper` / Proton processes) and automatically returns to Desk Mode and sleeps the TV when finished.
 
 ---
 
 ## Step-by-Step Setup Tutorial
 
 ### Step 1: Installation
+
+#### Linux (Arch / EndeavourOS / Fedora / Ubuntu)
+1. Download `CouchSwitch-linux-x64-portable.tar.gz` from the **[Releases](../../releases)** page and extract it to a permanent folder (e.g., `~/.local/share/CouchSwitch`).
+2. Recommended system tools (usually pre-installed on KDE Plasma + PipeWire):
+   - Display control: `kscreen-doctor` (KDE Plasma), `hyprctl` (Hyprland), `wlr-randr` (wlroots), or `xrandr` (X11)
+   - Audio routing: `pactl` (PipeWire-Pulse / PulseAudio)
+   - Optional: `adb` (`android-tools` package, or use the built-in 1-click Google ADB downloader), `gamescope`
+3. Run `./CouchSwitch` (or `./CouchSwitch --minimized` for tray-only startup).
+   - Configuration and snapshots are stored in `~/.config/CouchSwitch` (`$XDG_CONFIG_HOME/CouchSwitch`), or next to the binary if a `settings.json` file exists in the app folder.
+
+#### Windows 10 / 11
 1. Download `CouchSwitch-win-x64-portable.zip` from the **[Releases](../../releases)** page.
-2. Extract the archive to a permanent folder (for example, `C:\Tools\CouchSwitch`).
-3. Run `CouchSwitch.exe`.
-   - By default, configuration files and snapshots are stored in `%APPDATA%\CouchSwitch`.
-   - To run in fully portable mode, create an empty JSON file (`{}`) named `settings.json` in the same folder as `CouchSwitch.exe`.
+2. Extract to a permanent folder and run `CouchSwitch.exe`.
+   - Configuration and snapshots are stored in `%APPDATA%\CouchSwitch` (or next to `CouchSwitch.exe` if `settings.json` exists there).
 
 ### Step 2: Configure Displays and Audio
-1. Power on both your desk monitor and your television so Windows detects both HDMI/DisplayPort connections and audio endpoints.
+1. Power on both your desk monitor and your television so the OS detects both display connections and audio endpoints.
 2. Open the **Displays & Audio** tab and click **Refresh Hardware**.
-3. Under **Desk Profile (PC Monitor)**:
-   - Select your primary monitor from the **Target Monitor** dropdown. CouchSwitch automatically populates its native EDID resolution and maximum refresh rate.
-   - Optionally select a different mode from **Supported EDID Resolutions & Refresh Rates**, or enter custom values manually.
-   - Select your desk headphones or speakers under **Desk Audio Output**.
-4. Under **Couch Profile (TV / Projector)**:
-   - Select your television from the **Target TV Display** dropdown. Its native resolution (`1080p`, `1440p`, `4K`, etc.) and refresh rate will populate automatically.
-   - Select your TV HDMI audio device, AV receiver, or soundbar under **Couch TV Audio Output**.
-5. Click **Save Display & Audio**.
+3. Select your **Target Monitor** and **Desk Audio Output** under **Desk Profile**, and your **Target TV Display** and **Couch TV Audio Output** under **Couch Profile**.
+4. Click **Save Display & Audio**.
 
 ### Step 3: Configure Virtual HDMI-CEC (Optional — Android TV / Google TV)
-If you use a standard TV or prefer to turn your TV on manually with its remote, set **Smart TV Integration Driver** to `None` in the **Smart TV (CEC)** tab and skip to Step 4.
+1. On your TV, enable **Settings -> System -> Developer Options -> USB / Network Debugging** and enable **Networked Standby / Wake on LAN**.
+2. Assign a static IP address to the TV (e.g. `192.168.1.50` outside your router's DHCP range).
+3. In CouchSwitch's **Smart TV (CEC)** tab, select **Android TV / Google TV (ADB + WoL)**, click **Scan Network**, click **Pair TV & Detect HDMI Inputs**, accept the prompt on the TV screen, choose your PC's HDMI input, and click **Save Smart TV Settings**.
 
-For Android TV and Google TV devices, complete this one-time preparation:
+### Step 4: Configure Game Optimization, Hotkeys & Triggers
+1. Open **Games & Triggers**, confirm your detected hardware tiers, choose your **Optimization Strategy**, and toggle any of the **26 Built-in Game Presets** or add custom games via **Universal Config Snapshots**.
+2. Choose your **Couch Frontend Launcher** (`Steam Big Picture`, `Gamescope + Steam`, `Playnite Fullscreen`, or `None`).
+3. On **KDE Plasma (Linux)**, click **Install KDE Global Shortcuts** to bind your Couch and Desk hotkeys to `CouchSwitch --couch` and `CouchSwitch --desk`.
+4. Click **Save Games & Triggers**.
 
-#### 3.1 Enable Network/USB Debugging on the TV
-1. On your TV, navigate to **Settings -> System -> About**.
-2. Scroll down to **Android TV OS Build** and press the **OK / Select** button on your remote **7 times** until you see *"You are now a developer"*.
-3. Go back one menu level to **Settings -> System -> Developer Options**.
-4. Enable **USB Debugging** (or **Network Debugging** on certain OEMs).
+---
 
-#### 3.2 Enable Networked Standby on the TV
-To allow your PC to wake the TV after it has been off for extended periods:
-1. On your TV, navigate to **Settings -> Network & Internet** and enable **Networked Standby** (also labeled **Wake on LAN / Wake on Cast** or **Quick Start / Dozeless Standby** under **Settings -> System -> Power & Energy** depending on the manufacturer).
-2. *Note for TCL Google TVs:* Once paired, CouchSwitch automatically executes the system property unlock required to prevent deep standby from dropping Ethernet/Wi-Fi connections.
+## CLI Reference
 
-#### 3.3 Assign a Static IP Address to the TV
-Home routers frequently reassign local IP addresses via DHCP, which breaks network control. If your ISP router restricts DHCP reservation settings, configure a static IP directly on the TV:
-1. Check your PC's IPv4 details by running `ipconfig` in Command Prompt (note the **Subnet Mask**, e.g. `255.255.255.0`, and **Default Gateway**, e.g. `192.168.1.1`).
-2. On your TV, go to **Settings -> Network & Internet**, select your active **Ethernet** or **Wi-Fi** connection, and open **IP Settings**.
-3. Change **IP Settings** from `DHCP` to `Static`:
-   - **IP Address:** Pick a high address outside your router's typical DHCP pool, such as `192.168.1.200` (matching your network's first three octets).
-   - **Gateway:** Enter your router's Default Gateway (e.g. `192.168.1.1`).
-   - **Network Prefix Length:** `24` (equivalent to `255.255.255.0`).
-   - **DNS 1 / DNS 2:** `1.1.1.1` and `8.8.8.8` (or your router's IP).
-
-#### 3.4 Pair the TV in CouchSwitch
-1. Open the **Smart TV (CEC)** tab in CouchSwitch and select **Android TV / Google TV (ADB + WoL)**.
-2. If ADB is not already installed on your system, click **Download Official Google ADB** for automatic installation.
-3. Click **Scan Network** and choose your TV from the discovered devices dropdown (this fills the IP and MAC address automatically), or type the Static IP manually.
-4. Click **Pair TV & Detect HDMI Inputs** while watching your TV screen.
-5. An authorization prompt will appear on the TV. Check **"Always allow from this computer"** and select **Allow**.
-6. Click **Pair TV & Detect HDMI Inputs** once more in CouchSwitch. Select the HDMI port connected to your PC from the dropdown list and click **Save Smart TV Settings**.
-7. Verify communication using the **Test Sleep TV** and **Test Wake & HDMI** buttons.
-
-### Step 4: Configure Game Optimization and Custom Snapshots
-1. Open the **Games & Triggers** tab.
-2. Review the **Detected System & Auto-Optimization Tiers** banner at the top to confirm your detected GPU, VRAM, CPU, RAM, and calculated Desk/Couch tiers.
-3. Choose an **Optimization Strategy**:
-   - `Auto (Smart Hardware Match)` (Recommended)
-   - `Prioritize Image Quality`
-   - `Prioritize Max FPS (60/120+)`
-4. Toggle any of the **26 Built-in Game Presets** on or off. Games currently installed on your PC are marked `Detected`.
-5. **Adding Any Other Game via Universal Config Snapshots:**
-   - Launch the game on your Desk Monitor, configure your preferred desk graphics settings in-game, and close the game.
-   - In CouchSwitch, click **+ Add Custom Game**, select the game's settings file (`.xml`, `.ini`, `.cfg`, `.json`), and click **Capture Desk**.
-   - Launch the game once on your TV, set your preferred TV graphics settings in-game, close the game, and click **Capture Couch**.
-   - CouchSwitch will now swap both configurations automatically whenever you switch modes.
-6. Select your preferred **Couch Frontend Launcher** (`Steam Big Picture`, `Playnite Fullscreen`, or `None`) and click **Save Games & Triggers**.
-
-### Step 5: Daily Operation
-You can switch between Desk Mode and Couch Mode at any time using:
-- **Dashboard Buttons:** Click **Switch to Couch Mode (TV)** or **Return to Desk Mode**.
-- **System Tray:** Right-click the CouchSwitch tray icon next to the Windows clock.
-- **Keyboard Shortcuts:** Press `Ctrl+Alt+T` for Couch Mode, or `Ctrl+Alt+M` to force an immediate return to Desk Mode.
-- **Gamepad Shortcut:** Hold `Start + Back` (`Options + Share`) simultaneously for 1.5 seconds.
-- **Automatic Exit Revert:** Simply exit Steam Big Picture or Playnite Fullscreen from your controller when finished playing; CouchSwitch will restore your desk monitor, switch audio back to your headset, revert game profiles, and put your TV into standby automatically.
+```bash
+CouchSwitch              # Launch GUI and background service
+CouchSwitch --minimized  # Launch minimized to system tray
+CouchSwitch --couch      # Switch to Couch Mode (TV)
+CouchSwitch --desk       # Return to Desk Mode (Monitor)
+CouchSwitch --toggle     # Toggle between Desk Mode and Couch Mode
+CouchSwitch --status     # Print active mode and display status
+CouchSwitch --probe      # Print detected hardware, displays, audio, and game profiles
+```
 
 ---
 
 ## Built-in Adaptive Game Profiles
 
-The [`game-profiles/`](game-profiles/) directory provides non-destructive configuration rules (preserving keybindings, controller mappings, and save data) for 26 popular controller-friendly titles:
+The [`game-profiles/`](game-profiles/) directory provides non-destructive configuration rules for 26 controller-friendly titles (automatically mapped to Steam Proton `compatdata` prefixes on Linux and standard AppData/Documents paths on Windows):
 
 | Title | Configuration Target | Adaptive Adjustments |
 | :--- | :--- | :--- |
@@ -168,88 +143,35 @@ The [`game-profiles/`](game-profiles/) directory provides non-destructive config
 
 ---
 
-## Troubleshooting & FAQ
-
-**The TV does not wake up after being powered off for more than 15–20 minutes.**
-- Ensure **Networked Standby** / **Quick Start** is enabled in your TV's Network and Power settings.
-- Connect the TV via wired **Ethernet** if possible; several budget Wi-Fi chipsets power down completely during deep sleep, whereas Ethernet NICs reliably accept Wake-on-LAN magic packets via the configured MAC address.
-
-**My TV's HDMI audio device is missing from the Couch Audio dropdown.**
-- Windows hides disconnected HDMI audio endpoints while a TV is powered off or inactive. Turn the TV on, switch to it (or extend displays temporarily), click **Refresh Hardware** in the **Displays & Audio** tab, select the TV audio output, and click **Save Display & Audio**. CouchSwitch remembers the device ID permanently once saved.
-
-**I accidentally switched to Couch Mode while my TV is unplugged or off, and my monitor turned off.**
-- Press **`Ctrl+Alt+M`** on your keyboard at any time. This global panic hotkey immediately forces exclusive display output back to your Desk Monitor.
-
-**My game configuration files are set to Read-Only.**
-- CouchSwitch handles `Read-Only` files transparently: it temporarily clears the attribute, writes the updated resolution/upscaler parameters, and restores the `Read-Only` attribute afterward. Note that CouchSwitch intentionally skips patching any game whose process is actively running to prevent file corruption.
-
----
-
-## Contributing New Game Profiles
-
-New game profiles can be added without modifying C# source code by placing a `.json` definition in [`game-profiles/`](game-profiles/):
-
-```json
-{
-  "id": "example_game",
-  "name": "Example Game",
-  "configPath": "%LOCALAPPDATA%\\ExampleGame\\Saved\\Config\\Windows\\GameUserSettings.ini",
-  "format": "regex",
-  "processNames": ["ExampleGame-Win64-Shipping"],
-  "adaptiveRules": [
-    { "pattern": "ResolutionSizeX=\\d+", "replacement": "ResolutionSizeX={TARGET_WIDTH}" },
-    { "pattern": "ResolutionSizeY=\\d+", "replacement": "ResolutionSizeY={TARGET_HEIGHT}" },
-    { "renderTiers": ["NativeUltra"], "pattern": "Upscaler=\\w+", "replacement": "Upscaler=Off" },
-    { "gpuVendor": "NVIDIA", "renderTiers": ["QualityUpscale"], "pattern": "Upscaler=\\w+", "replacement": "Upscaler=DLSS_Quality" },
-    { "gpuVendor": "AMD", "renderTiers": ["QualityUpscale"], "pattern": "Upscaler=\\w+", "replacement": "Upscaler=FSR_Quality" },
-    { "textureTiers": ["Medium", "Low"], "pattern": "Textures=\\w+", "replacement": "Textures=Medium" }
-  ]
-}
-```
-
-### Supported Placeholders & Rule Filters
-- **Placeholders:** `{TARGET_WIDTH}`, `{TARGET_HEIGHT}`, `{TARGET_HZ}`, `{DESK_WIDTH}`, `{DESK_HEIGHT}`, `{DESK_HZ}`, `{COUCH_WIDTH}`, `{COUCH_HEIGHT}`, `{COUCH_HZ}`. Wildcards (`*`) in `configPath` are expanded automatically.
-- **Hardware Filters:**
-  - `gpuVendor`: `"NVIDIA"`, `"AMD"`, `"INTEL"`
-  - `renderTiers`: `["NativeUltra", "QualityUpscale", "BalancedUpscale", "PerformanceUpscale"]`
-  - `textureTiers`: `["Ultra", "High", "Medium", "Low"]`
-  - `cpuTiers`: `["High", "Mid", "Low"]`
-  - `allowRayTracing`: `true` or `false`
-  - `minVramGb`, `maxVramGb`, `minRamGb`: integer thresholds in gigabytes
-
----
-
 ## Building from Source
 
-Requires the **[.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)** on Windows 10 or Windows 11:
+Requires the **[.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)**:
 
-```powershell
-# Run in development mode
+```bash
+# Run on Linux
 dotnet run --project src/CouchSwitch/CouchSwitch.csproj
 
-# Publish standalone single-file portable executable
-dotnet publish src/CouchSwitch/CouchSwitch.csproj `
-  -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:DebugType=None -p:DebugSymbols=false `
-  -o dist/CouchSwitch
+# Publish standalone Linux x64 binary
+dotnet publish src/CouchSwitch/CouchSwitch.csproj \
+  -c Release -r linux-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -o dist/CouchSwitch-linux-x64
 
-New-Item -ItemType Directory -Path "dist/CouchSwitch/game-profiles" -Force | Out-Null
-Copy-Item -Path "game-profiles/*" -Destination "dist/CouchSwitch/game-profiles/" -Recurse -Force
+# Publish standalone Windows x64 executable
+dotnet publish src/CouchSwitch/CouchSwitch.csproj \
+  -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+  -o dist/CouchSwitch-win-x64
 ```
 
 ---
 
 ## Project Structure
 
-- `src/CouchSwitch/Services/DisplayService.cs` — Win32 CCD topology switching and EDID mode interrogation.
-- `src/CouchSwitch/Services/AudioService.cs` — CoreAudio `IMMDeviceEnumerator` and `IPolicyConfig` COM interop.
-- `src/CouchSwitch/Services/HardwareProfilerService.cs` — GPU tiering, 64-bit registry VRAM detection, CPU/RAM profiling, and pixel-demand evaluation.
-- `src/CouchSwitch/Services/GameProfileService.cs` — Adaptive JSON rule engine, Read-Only safe patcher, and Universal Config Snapshot manager.
-- `src/CouchSwitch/Services/Tv/` — Modular `ITvController` interface, `AndroidTvController` (WoL + ADB + Cast discovery), and `GenericTvController`.
-- `src/CouchSwitch/Services/HotkeyService.cs` & `ControllerWatcherService.cs` — Global `HWND_MESSAGE` hotkeys and XInput/RawInput controller polling.
-- `src/CouchSwitch/Services/SessionWatcherService.cs` — Steam Big Picture and Playnite Fullscreen lifecycle monitor.
+- `src/CouchSwitch.Core/` — Shared domain models, `IPlatformServices` contracts, hardware tier evaluator, 26-title game profile patcher with Linux Proton `compatdata` resolver, Android TV WoL/ADB controller, `ModeOrchestrator`, and single-instance IPC.
+- `src/CouchSwitch.Platform.Linux/` — Native Linux drivers (`kscreen-doctor -j`, `hyprctl`, `wlr-randr`, `xrandr`, PipeWire `pactl`, `/sys/class/drm` VRAM/EDID probe, `/dev/input/js*` gamepad watcher, Steam/Gamescope session watcher, KDE shortcut installer, XDG autostart).
+- `src/CouchSwitch.Platform.Windows/` — Native Windows drivers (Win32 CCD topology switching, CoreAudio COM routing, WMI/Registry hardware probe, XInput/RawInput watcher, Win32 `RegisterHotKey`, Steam/Playnite session watcher, Registry Run startup).
+- `src/CouchSwitch/` — Cross-platform Avalonia UI monochrome dashboard, system tray icon, in-memory vector icon renderer, and headless CLI entry point.
 
 ---
 

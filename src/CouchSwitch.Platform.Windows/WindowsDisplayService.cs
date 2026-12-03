@@ -1,30 +1,12 @@
 using System.Runtime.InteropServices;
+using CouchSwitch.Models;
 
-namespace CouchSwitch.Services;
+namespace CouchSwitch.Platform.Windows;
 
-public record DisplayResolutionMode(int Width, int Height, int RefreshRate, bool IsNative = false)
+public class WindowsDisplayService : IDisplayService
 {
-    public override string ToString() => IsNative
-        ? $"{Width} x {Height} @ {RefreshRate}Hz (Native Recommended)"
-        : $"{Width} x {Height} @ {RefreshRate}Hz";
-}
+    public string BackendName => "Windows CCD (Win32)";
 
-public record DisplayTargetItem(
-    string Token,
-    string FriendlyName,
-    string DevicePath,
-    bool IsCurrentlyActive,
-    int NativeWidth,
-    int NativeHeight,
-    int NativeHz)
-{
-    public override string ToString() => NativeWidth > 0
-        ? $"{FriendlyName} ({Token} — {NativeWidth}x{NativeHeight}@{NativeHz}Hz)"
-        : $"{FriendlyName} ({Token})";
-}
-
-public class DisplayService
-{
     [StructLayout(LayoutKind.Sequential)]
     private struct LUID { public uint LowPart; public int HighPart; }
 
@@ -78,7 +60,7 @@ public class DisplayService
     [StructLayout(LayoutKind.Sequential)]
     private struct TARGET_PREFERRED_MODE
     {
-        public uint type; // DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_PREFERRED_MODE = 3
+        public uint type;
         public uint size;
         public LUID adapterId;
         public uint id;
@@ -90,7 +72,7 @@ public class DisplayService
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct SOURCE_DEVICE_NAME
     {
-        public uint type; // DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_DEVICE_NAME = 1
+        public uint type;
         public uint size;
         public LUID adapterId;
         public uint id;
@@ -100,7 +82,7 @@ public class DisplayService
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct TARGET_DEVICE_NAME
     {
-        public uint type; // DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME = 2
+        public uint type;
         public uint size;
         public LUID adapterId;
         public uint id;
@@ -298,24 +280,15 @@ public class DisplayService
             list.Add(new DisplayResolutionMode(natW, natH, natHz > 0 ? natHz : 60, IsNative: true));
         }
 
-        // Standard fallback modes for TVs currently in standby (720p, 1080p, 1440p, 4K 60/120Hz)
         if (list.Count <= 1)
         {
             var fallbacks = new (int W, int H, int Hz)[]
             {
-                (3840, 2160, 120),
-                (3840, 2160, 60),
-                (2560, 1440, 144),
-                (2560, 1440, 120),
-                (2560, 1440, 60),
-                (1920, 1080, 240),
-                (1920, 1080, 144),
-                (1920, 1080, 120),
-                (1920, 1080, 60),
-                (1366, 768, 60),
-                (1280, 720, 60)
+                (3840, 2160, 120), (3840, 2160, 60),
+                (2560, 1440, 144), (2560, 1440, 120), (2560, 1440, 60),
+                (1920, 1080, 240), (1920, 1080, 144), (1920, 1080, 120), (1920, 1080, 60),
+                (1366, 768, 60), (1280, 720, 60)
             };
-
             foreach (var f in fallbacks)
             {
                 if (!list.Any(m => m.Width == f.W && m.Height == f.H && m.RefreshRate == f.Hz))
@@ -418,7 +391,7 @@ public class DisplayService
                         {
                             var single = new PATH_INFO[1];
                             single[0] = paths[i];
-                            single[0].flags = 1; // DISPLAYCONFIG_PATH_ACTIVE
+                            single[0].flags = 1;
                             single[0].sourceInfo.modeInfoIdx = 0xFFFFFFFF;
                             single[0].targetInfo.modeInfoIdx = 0xFFFFFFFF;
                             single[0].targetInfo.refreshRate = new RATIONAL { Numerator = (uint)Math.Max(24, targetHz), Denominator = 1 };
@@ -436,14 +409,12 @@ public class DisplayService
                 rc = SetDisplayConfig(0, null, 0, IntPtr.Zero, isExternalFallback ? 0x00000088u : 0x00000081u);
             }
 
-            // Wait for HDMI/DisplayPort link training & apply exact resolution AND refresh rate (e.g. 300Hz, not 59Hz!)
             for (int attempt = 0; attempt < 6; attempt++)
             {
                 Thread.Sleep(900);
                 ApplyResolution(width, height, targetHz);
                 if (IsResolutionAndRefreshLocked(width, height, targetHz))
                 {
-                    // Re-verify once more after 800ms in case DisplayPort HPD pulse tried to revert back to 60Hz
                     Thread.Sleep(800);
                     if (!IsResolutionAndRefreshLocked(width, height, targetHz))
                         ApplyResolution(width, height, targetHz);
@@ -468,11 +439,10 @@ public class DisplayService
     {
         var (curW, curH, curHz) = GetCurrentMode();
         if (curW != width || curH != height) return false;
-        // Allow 1-2Hz fractional tolerance (e.g. 59Hz for 60Hz, 119Hz for 120Hz, 299/300Hz for 300Hz)
         return Math.Abs(curHz - targetHz) <= 2;
     }
 
-    public int ApplyResolution(int width, int height, int targetHz)
+    private int ApplyResolution(int width, int height, int targetHz)
     {
         var probe = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>() };
         var best = new DEVMODE();
@@ -483,7 +453,7 @@ public class DisplayService
         {
             if (probe.dmPelsWidth == width && probe.dmPelsHeight == height && probe.dmBitsPerPel >= 32)
             {
-                if ((probe.dmDisplayFlags & 2) != 0) continue; // skip interlaced
+                if ((probe.dmDisplayFlags & 2) != 0) continue;
                 int diff = Math.Abs(probe.dmDisplayFrequency - targetHz);
                 if (!found || diff < bestDiff || (diff == bestDiff && probe.dmDisplayFrequency > best.dmDisplayFrequency))
                 {
@@ -497,7 +467,6 @@ public class DisplayService
         if (found)
         {
             best.dmFields = 0x040000 | 0x080000 | 0x100000 | 0x400000;
-            // Apply dynamically AND persist to registry (0x01 = CDS_UPDATEREGISTRY)
             int r = ChangeDisplaySettingsEx(null, ref best, IntPtr.Zero, 0x01, IntPtr.Zero);
             if (!IsResolutionAndRefreshLocked(width, height, best.dmDisplayFrequency))
             {

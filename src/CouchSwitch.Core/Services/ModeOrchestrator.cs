@@ -14,14 +14,16 @@ public sealed class ModeOrchestrator : IDisposable
     private readonly SemaphoreSlim _switchLock = new(1, 1);
     private readonly GenericTvController _genericTv = new();
 
-    public AppSettings Settings { get; private set; }
-    public DisplayService Display { get; } = new();
-    public AudioService Audio { get; } = new();
+    public AppSettings Settings { get; }
+    public IPlatformServices Platform { get; }
+    public IDisplayService Display => Platform.Display;
+    public IAudioService Audio => Platform.Audio;
     public AndroidTvController AndroidTv { get; } = new();
-    public GameProfileService GameProfiles { get; } = new();
-    public HotkeyService Hotkeys { get; } = new();
-    public ControllerWatcherService Controllers { get; } = new();
-    public SessionWatcherService SessionWatcher { get; } = new();
+    public GameProfileService GameProfiles { get; }
+    public IHotkeyService Hotkeys => Platform.Hotkeys;
+    public IControllerWatcherService Controllers => Platform.Controllers;
+    public ISessionWatcherService SessionWatcher => Platform.SessionWatcher;
+    public IStartupService Startup => Platform.Startup;
 
     public OperatingMode CurrentMode { get; private set; }
     public bool IsBusy { get; private set; }
@@ -29,9 +31,11 @@ public sealed class ModeOrchestrator : IDisposable
     public event Action<string>? LogAdded;
     public event Action<OperatingMode, bool, string>? StateChanged;
 
-    public ModeOrchestrator(AppSettings settings)
+    public ModeOrchestrator(AppSettings settings, IPlatformServices platform)
     {
         Settings = settings;
+        Platform = platform;
+        GameProfiles = new GameProfileService(platform.HardwareProbe);
         CurrentMode = DetectInitialMode();
 
         Hotkeys.CouchHotkeyPressed += () => _ = SwitchToCouchAsync("Global Hotkey");
@@ -59,12 +63,19 @@ public sealed class ModeOrchestrator : IDisposable
 
     public void StartBackgroundServices()
     {
-        var (couchOk, deskOk) = Hotkeys.ApplyHotkeys(Settings.Triggers.CouchHotkey, Settings.Triggers.DeskHotkey);
-        Log($"Global hotkeys active — Couch: {Settings.Triggers.CouchHotkey} ({(couchOk ? "OK" : "Busy")}), Desk: {Settings.Triggers.DeskHotkey} ({(deskOk ? "OK" : "Busy")}).");
+        if (Hotkeys.SupportsNativeGlobalHotkeys)
+        {
+            var (couchOk, deskOk) = Hotkeys.ApplyHotkeys(Settings.Triggers.CouchHotkey, Settings.Triggers.DeskHotkey);
+            Log($"Global hotkeys active — Couch: {Settings.Triggers.CouchHotkey} ({(couchOk ? "OK" : "Busy")}), Desk: {Settings.Triggers.DeskHotkey} ({(deskOk ? "OK" : "Busy")}).");
+        }
+        else
+        {
+            Log($"Hotkey note: {Hotkeys.HotkeySetupHint}");
+        }
+
         Controllers.Start(() => Settings.Triggers);
 
-        // If CouchSwitch was launched/restarted while already in Couch Mode (or Big Picture is already open), arm auto-revert!
-        if (CurrentMode == OperatingMode.Couch || SessionWatcherService.IsFrontendOpen(Settings.Triggers.Launcher))
+        if (CurrentMode == OperatingMode.Couch || SessionWatcher.IsFrontendOpen(Settings.Triggers.Launcher))
         {
             SessionWatcher.StartWatching(Settings.Triggers, GameProfiles.GetAllMonitoredProcessNames());
             Log("Detected active Couch session on startup — armed automatic Desk Mode revert.");
@@ -73,7 +84,22 @@ public sealed class ModeOrchestrator : IDisposable
 
     public void ReloadTriggerBindings()
     {
-        Hotkeys.ApplyHotkeys(Settings.Triggers.CouchHotkey, Settings.Triggers.DeskHotkey);
+        if (Hotkeys.SupportsNativeGlobalHotkeys)
+        {
+            Hotkeys.ApplyHotkeys(Settings.Triggers.CouchHotkey, Settings.Triggers.DeskHotkey);
+        }
+    }
+
+    public Task ToggleModeAsync(string triggerSource = "CLI Toggle") =>
+        CurrentMode == OperatingMode.Couch
+            ? SwitchToDeskAsync(triggerSource)
+            : SwitchToCouchAsync(triggerSource);
+
+    public string GetStatusSummary()
+    {
+        var (w, h, hz) = Display.GetCurrentMode();
+        string modeLabel = IsBusy ? "SWITCHING" : CurrentMode == OperatingMode.Couch ? "COUCH" : "DESK";
+        return $"Mode: {modeLabel} | Display: {w}x{h}@{hz}Hz ({Display.BackendName}) | Platform: {Platform.PlatformName}";
     }
 
     public async Task SwitchToCouchAsync(string triggerSource = "Manual")
@@ -94,7 +120,7 @@ public sealed class ModeOrchestrator : IDisposable
             {
                 Log($"Waking Smart TV ({Settings.Tv.IpAddress}) and selecting {Settings.Tv.HdmiLabel}...");
                 await tv.WakeAndSwitchInputAsync(Settings.Tv);
-                await Task.Delay(2000); // Allow TV HDMI receiver to wake before topology switch
+                await Task.Delay(2000);
             }
 
             GameProfiles.ApplyAllProfiles(Settings, toCouchMode: true, Log);
@@ -109,7 +135,7 @@ public sealed class ModeOrchestrator : IDisposable
                 }
             }
 
-            Log($"Switching exclusively to TV ({Settings.Couch.Width}x{Settings.Couch.Height} @ {Settings.Couch.RefreshRate}Hz)...");
+            Log($"Switching exclusively to TV ({Settings.Couch.Width}x{Settings.Couch.Height} @ {Settings.Couch.RefreshRate}Hz) via {Display.BackendName}...");
             bool displayOk = await Display.SwitchExclusiveAsync(
                 Settings.Couch.DisplayToken,
                 Settings.Couch.Width,
@@ -124,7 +150,6 @@ public sealed class ModeOrchestrator : IDisposable
 
             await tv.ConfirmInputAsync(Settings.Tv);
 
-            // Wait/retry up to 6 seconds for HDMI audio endpoint to transition from Standby to Active
             bool audioOk = false;
             string chosenAudio = "";
             for (int attempt = 0; attempt < 6; attempt++)
@@ -144,10 +169,10 @@ public sealed class ModeOrchestrator : IDisposable
                 : "Could not locate active TV audio endpoint (verify Couch Audio selection).");
 
             SetState(OperatingMode.Couch, false, "Couch Mode Active (TV)");
-            await SessionWatcher.LaunchCouchFrontendAsync(Settings.Triggers, Log);
+            await SessionWatcher.LaunchCouchFrontendAsync(Settings, Log);
             SessionWatcher.StartWatching(Settings.Triggers, GameProfiles.GetAllMonitoredProcessNames());
 
-            Log("Couch Mode ready! Enjoy your console session.");
+            Log("Couch Mode ready.");
         }
         catch (Exception ex)
         {
@@ -176,7 +201,7 @@ public sealed class ModeOrchestrator : IDisposable
             SessionWatcher.StopWatching();
             SessionWatcher.CloseCouchFrontend();
 
-            Log($"Switching exclusively to Desk Monitor ({Settings.Desk.Width}x{Settings.Desk.Height} @ {Settings.Desk.RefreshRate}Hz)...");
+            Log($"Switching exclusively to Desk Monitor ({Settings.Desk.Width}x{Settings.Desk.Height} @ {Settings.Desk.RefreshRate}Hz) via {Display.BackendName}...");
             bool displayOk = await Display.SwitchExclusiveAsync(
                 Settings.Desk.DisplayToken,
                 Settings.Desk.Width,
@@ -209,7 +234,7 @@ public sealed class ModeOrchestrator : IDisposable
             }
 
             SetState(OperatingMode.Desk, false, "Desk Mode Active (Monitor)");
-            Log("Welcome back to Desk Mode.");
+            Log("Desk Mode restored.");
         }
         catch (Exception ex)
         {
@@ -258,9 +283,7 @@ public sealed class ModeOrchestrator : IDisposable
 
     public void Dispose()
     {
-        SessionWatcher.Dispose();
-        Controllers.Dispose();
-        Hotkeys.Dispose();
+        Platform.Dispose();
         _switchLock.Dispose();
     }
 }

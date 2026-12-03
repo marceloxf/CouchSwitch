@@ -1,8 +1,6 @@
 using System.Diagnostics;
-using System.IO;
 using System.IO.Compression;
 using System.Net;
-using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -24,15 +22,30 @@ public class AndroidTvController : ITvController
         if (!string.IsNullOrWhiteSpace(configuredPath) && File.Exists(configuredPath))
             return configuredPath;
 
-        string localTools = Path.Combine(AppSettings.AppDataFolder, "platform-tools", "adb.exe");
+        string exeName = OperatingSystem.IsWindows() ? "adb.exe" : "adb";
+        string localTools = Path.Combine(AppSettings.AppDataFolder, "platform-tools", exeName);
         if (File.Exists(localTools))
             return localTools;
 
-        string wingetPackages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Packages");
-        if (Directory.Exists(wingetPackages))
+        if (OperatingSystem.IsLinux())
         {
-            var found = Directory.EnumerateFiles(wingetPackages, "adb.exe", SearchOption.AllDirectories).FirstOrDefault();
-            if (found != null) return found;
+            string[] linuxPaths = { "/usr/bin/adb", "/usr/local/bin/adb", "/snap/bin/adb" };
+            foreach (string p in linuxPaths)
+            {
+                if (File.Exists(p)) return p;
+            }
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            string wingetPackages = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Microsoft", "WinGet", "Packages");
+
+            if (Directory.Exists(wingetPackages))
+            {
+                var found = Directory.EnumerateFiles(wingetPackages, "adb.exe", SearchOption.AllDirectories).FirstOrDefault();
+                if (found != null) return found;
+            }
         }
 
         return "adb";
@@ -40,7 +53,10 @@ public class AndroidTvController : ITvController
 
     public async Task<string> DownloadOfficialAdbAsync(IProgress<string>? status = null)
     {
-        const string url = "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+        string url = OperatingSystem.IsLinux()
+            ? "https://dl.google.com/android/repository/platform-tools-latest-linux.zip"
+            : "https://dl.google.com/android/repository/platform-tools-latest-windows.zip";
+
         string targetDir = AppSettings.AppDataFolder;
         string zipPath = Path.Combine(targetDir, "platform-tools.zip");
         string extractDir = Path.Combine(targetDir, "platform-tools");
@@ -59,9 +75,23 @@ public class AndroidTvController : ITvController
         ZipFile.ExtractToDirectory(zipPath, targetDir, true);
         File.Delete(zipPath);
 
-        string adbExe = Path.Combine(extractDir, "adb.exe");
-        status?.Report(File.Exists(adbExe) ? "ADB installed successfully!" : "Failed to locate extracted adb.exe.");
-        return adbExe;
+        string exeName = OperatingSystem.IsWindows() ? "adb.exe" : "adb";
+        string adbBin = Path.Combine(extractDir, exeName);
+
+        if (OperatingSystem.IsLinux() && File.Exists(adbBin))
+        {
+            try
+            {
+                File.SetUnixFileMode(adbBin,
+                    UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                    UnixFileMode.GroupRead | UnixFileMode.GroupExecute |
+                    UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            }
+            catch { }
+        }
+
+        status?.Report(File.Exists(adbBin) ? "ADB installed successfully." : $"Failed to locate extracted {exeName}.");
+        return adbBin;
     }
 
     public async Task<List<DiscoveredTvDevice>> ScanNetworkForGoogleTvsAsync(IProgress<string>? status = null)
@@ -126,21 +156,21 @@ public class AndroidTvController : ITvController
         if (devicesOut.Contains("unauthorized", StringComparison.OrdinalIgnoreCase) ||
             connectOut.Contains("failed to authenticate", StringComparison.OrdinalIgnoreCase))
         {
-            return (false, new(), "Look at your TV screen now! Tick 'Always allow from this computer', click Allow, and press Pair again.");
+            return (false, new(), "Check your TV screen now. Tick 'Always allow from this computer', click Allow, and press Pair again.");
         }
 
         if (!devicesOut.Contains($"{endpoint}\tdevice", StringComparison.OrdinalIgnoreCase))
         {
-            return (false, new(), $"Could not connect to {endpoint}. Ensure ADB / USB Debugging is enabled in TV Developer Options. ({connectOut.Trim()})");
+            return (false, new(), $"Could not connect to {endpoint}. Ensure ADB / Network Debugging is enabled in TV Developer Options. ({connectOut.Trim()})");
         }
 
-        // Unlock hidden Networked Standby on TCL models & keep Wi-Fi/LAN awake
+        // Unlock Networked Standby on TCL models and keep network interface awake
         await RunAdbAsync(adb, $"-s {endpoint} shell settings put system com.tcl.initSetup.BASICMODEL false", 3000);
         await RunAdbAsync(adb, $"-s {endpoint} shell settings put global wifi_sleep_policy 2", 3000);
 
         string dump = await RunAdbAsync(adb, $"-s {endpoint} shell dumpsys tv_input", 6000);
         var inputs = ParseHdmiInputs(dump);
-        return (true, inputs, $"Connected! Detected {inputs.Count} HDMI input(s).");
+        return (true, inputs, $"Connected. Detected {inputs.Count} HDMI input(s).");
     }
 
     public async Task WakeAndSwitchInputAsync(SmartTvConfig config, CancellationToken ct = default)
@@ -157,7 +187,22 @@ public class AndroidTvController : ITvController
         string adb = ResolveAdbPath(config.AdbPath);
         string endpoint = $"{config.IpAddress}:5555";
 
-        await RunAdbAsync(adb, $"connect {endpoint}", 3000);
+        // Retry ADB connect for TVs using Suspend-to-RAM whose Ethernet takes 2-4s to renegotiate after WoL
+        bool connected = false;
+        for (int attempt = 0; attempt < 4 && !ct.IsCancellationRequested; attempt++)
+        {
+            string outStr = await RunAdbAsync(adb, $"connect {endpoint}", 2500);
+            if (outStr.Contains("connected to", StringComparison.OrdinalIgnoreCase))
+            {
+                connected = true;
+                break;
+            }
+            await Task.Delay(1200, ct);
+        }
+
+        if (!connected && !ct.IsCancellationRequested)
+            await RunAdbAsync(adb, $"connect {endpoint}", 3000);
+
         await RunAdbAsync(adb, $"-s {endpoint} shell input keyevent 224", 3000); // KEYCODE_WAKEUP
         await Task.Delay(1200, ct);
 
@@ -215,13 +260,11 @@ public class AndroidTvController : ITvController
         var results = new List<HdmiInputOption>();
         var deviceToPort = new Dictionary<string, string>();
 
-        // Map hardware id=15 ... hdmi_port=1
         foreach (Match m in Regex.Matches(dump, @"TvInputHardwareInfo\s*\{id=(\d+)[^}]*hdmi_port=(\d+)"))
         {
             deviceToPort[m.Groups[1].Value] = m.Groups[2].Value;
         }
 
-        // Map 15: com.tcl.tvinput/.TvPassThroughService/HW15 (or Sony/Droidlogic/Philips equivalents)
         foreach (Match m in Regex.Matches(dump, @"^\s*(\d+):\s*([\w\./]+HW\w+|[\w\./]+Hdmi\w*)", RegexOptions.Multiline))
         {
             string devId = m.Groups[1].Value;
@@ -235,7 +278,6 @@ public class AndroidTvController : ITvController
 
         if (results.Count == 0)
         {
-            // Generic fallback for PassThrough / Hdmi / External hardware input services (Droidlogic, Shield, Xiaomi, Sony)
             int idx = 1;
             foreach (Match m in Regex.Matches(dump, @"id=([\w\.]+/[\w\.]*(?:PassThrough|Hdmi|External)[\w\.]*/\w+)", RegexOptions.IgnoreCase))
             {
@@ -303,18 +345,69 @@ public class AndroidTvController : ITvController
 
     private static string GetMacByArp(string ipAddress)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            return GetMacByArpLinux(ipAddress);
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                if (!IPAddress.TryParse(ipAddress, out var ip)) return "";
+                byte[] mac = new byte[6];
+                uint len = (uint)mac.Length;
+                int dest = BitConverter.ToInt32(ip.GetAddressBytes(), 0);
+                if (SendARP(dest, 0, mac, ref len) == 0)
+                {
+                    return string.Join("-", mac.Take((int)len).Select(b => b.ToString("X2")));
+                }
+            }
+            catch { }
+        }
+
+        return "";
+    }
+
+    private static string GetMacByArpLinux(string ipAddress)
+    {
         try
         {
-            if (!IPAddress.TryParse(ipAddress, out var ip)) return "";
-            byte[] mac = new byte[6];
-            uint len = (uint)mac.Length;
-            int dest = BitConverter.ToInt32(ip.GetAddressBytes(), 0);
-            if (SendARP(dest, 0, mac, ref len) == 0)
+            if (File.Exists("/proc/net/arp"))
             {
-                return string.Join("-", mac.Take((int)len).Select(b => b.ToString("X2")));
+                foreach (string line in File.ReadLines("/proc/net/arp").Skip(1))
+                {
+                    var cols = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (cols.Length >= 4 && string.Equals(cols[0], ipAddress, StringComparison.Ordinal))
+                    {
+                        string mac = cols[3].Trim().ToUpperInvariant().Replace(':', '-');
+                        if (mac != "00-00-00-00-00-00") return mac;
+                    }
+                }
             }
         }
         catch { }
+
+        try
+        {
+            var psi = new ProcessStartInfo("ip", $"neigh show {ipAddress}")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using var proc = Process.Start(psi);
+            if (proc != null)
+            {
+                string output = proc.StandardOutput.ReadToEnd();
+                proc.WaitForExit(1500);
+                var m = Regex.Match(output, @"lladdr\s+([0-9a-fA-F:]{17})");
+                if (m.Success)
+                    return m.Groups[1].Value.ToUpperInvariant().Replace(':', '-');
+            }
+        }
+        catch { }
+
         return "";
     }
 

@@ -1,0 +1,466 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:CouchSwitch.Views"
+        x:Class="CouchSwitch.Views.MainWindow"
+        Title="CouchSwitch — Living Room Console &amp; Virtual HDMI-CEC"
+        Width="1060" Height="720"
+        MinWidth="940" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgDeepBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}">
+
+    <Grid RowDefinitions="62,*">
+
+        <!-- Top Header Bar -->
+        <Border Grid.Row="0" Background="{StaticResource BgSidebarBrush}" BorderBrush="{StaticResource BorderCardBrush}" BorderThickness="0,0,0,1" Padding="22,0">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Custom Vector Monitor-Inside-TV Logo -->
+                    <Viewbox Width="34" Height="28" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <Canvas Width="64" Height="52">
+                            <Rectangle Canvas.Left="4" Canvas.Top="4" Width="56" Height="36" RadiusX="4" RadiusY="4" Stroke="#EDEDED" StrokeThickness="3.6" />
+                            <Line StartPoint="16,40" EndPoint="12,48" Stroke="#EDEDED" StrokeThickness="3.4" StrokeLineCap="Round" />
+                            <Line StartPoint="48,40" EndPoint="52,48" Stroke="#EDEDED" StrokeThickness="3.4" StrokeLineCap="Round" />
+                            <Rectangle Canvas.Left="20" Canvas.Top="13" Width="24" Height="15" RadiusX="3" RadiusY="3" Stroke="#EDEDED" StrokeThickness="3.0" />
+                            <Line StartPoint="32,28" EndPoint="32,38" Stroke="#EDEDED" StrokeThickness="3.0" />
+                            <Rectangle Canvas.Left="25" Canvas.Top="36" Width="14" Height="3.5" Fill="#EDEDED" />
+                        </Canvas>
+                    </Viewbox>
+
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="CouchSwitch" FontSize="17" FontWeight="SemiBold" Foreground="#EDEDED" />
+                            <Border Background="#181818" BorderBrush="#2C2C2C" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="8,1,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="v2.0" FontFamily="monospace" FontSize="10.5" Foreground="#8A8A8A" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="1-click Living Room Console &amp; Virtual HDMI-CEC" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="GpuBadgeBorder" Background="#111111" BorderBrush="#222222" BorderThickness="1" CornerRadius="7" Padding="10,5" Margin="0,0,10,0">
+                        <TextBlock x:Name="GpuBadgeText" Text="Hardware: Detecting..." FontFamily="monospace" FontSize="11.5" Foreground="#8A8A8A" />
+                    </Border>
+                    <Border x:Name="ModeBadgeBorder" Background="#111111" BorderBrush="#2C2C2C" BorderThickness="1" CornerRadius="7" Padding="12,5">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Current: " FontSize="12" Foreground="#8A8A8A" />
+                            <TextBlock x:Name="ModeBadgeText" Text="DESK MODE" FontSize="12" FontWeight="SemiBold" Foreground="#EDEDED" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main Body with Left Sidebar -->
+        <Grid Grid.Row="1" ColumnDefinitions="210,*">
+            <Border Grid.Column="0" Background="{StaticResource BgSidebarBrush}" BorderBrush="{StaticResource BorderCardBrush}" BorderThickness="0,0,1,0" Padding="12,16">
+                <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Top">
+                        <Button x:Name="BtnNavDashboard" Content="Dashboard" Classes="nav active" Click="NavDashboard_Click" />
+                        <Button x:Name="BtnNavDisplays" Content="Displays &amp; Audio" Classes="nav" Click="NavDisplays_Click" />
+                        <Button x:Name="BtnNavTv" Content="Smart TV (CEC)" Classes="nav" Click="NavTv_Click" />
+                        <Button x:Name="BtnNavGames" Content="Games &amp; Triggers" Classes="nav" Click="NavGames_Click" />
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom">
+                        <TextBlock x:Name="HotkeyHintSidebar" Text="Couch: Ctrl+Alt+T&#x0a;Desk Panic: Ctrl+Alt+M" FontSize="11.5" Foreground="#555555" Margin="6,0,6,10" TextWrapping="Wrap" />
+                        <Button Content="Quit CouchSwitch" Classes="secondary" HorizontalAlignment="Stretch" Click="QuitApp_Click" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="1" Padding="24,20">
+                <Grid>
+                    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+                    <Grid x:Name="PageDashboard" RowDefinitions="Auto,Auto,*" IsVisible="True">
+                        <!-- Hero Mode Cards -->
+                        <Grid Grid.Row="0" ColumnDefinitions="*,16,*" Margin="0,0,0,16">
+                            <Border Grid.Column="0" Classes="card-emphasis">
+                                <StackPanel>
+                                    <TextBlock Text="LIVING ROOM / TV CONSOLE" FontSize="11" FontWeight="Bold" Foreground="#8A8A8A" />
+                                    <TextBlock x:Name="DashCouchTitleText" Text="Couch Mode (TV)" FontSize="20" FontWeight="Bold" Margin="0,4,0,6" />
+                                    <TextBlock x:Name="DashCouchSummaryText" Text="Auto-adapts to your TV resolution &amp; hardware" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" MinHeight="36" />
+                                    <Button x:Name="BtnSwitchCouch" Content="Switch to Couch Mode (TV)" Classes="hero" Margin="0,14,0,0" Click="BtnSwitchCouch_Click" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" Classes="card">
+                                <StackPanel>
+                                    <TextBlock Text="PC WORKSTATION" FontSize="11" FontWeight="Bold" Foreground="#8A8A8A" />
+                                    <TextBlock x:Name="DashDeskTitleText" Text="Desk Mode (Monitor)" FontSize="20" FontWeight="Bold" Margin="0,4,0,6" />
+                                    <TextBlock x:Name="DashDeskSummaryText" Text="Restores monitor refresh rate, headset &amp; sleeps TV" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" MinHeight="36" />
+                                    <Button x:Name="BtnSwitchDesk" Content="Return to Desk Mode" Classes="secondary" HorizontalAlignment="Stretch" FontSize="14" Padding="20,13" Margin="0,14,0,0" Click="BtnSwitchDesk_Click" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Quick Status Strip -->
+                        <Border Grid.Row="1" Classes="card" Padding="16,12" Margin="0,0,0,16">
+                            <Grid ColumnDefinitions="*,*,*">
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="VIRTUAL HDMI-CEC" FontSize="10.5" FontWeight="Bold" Foreground="#555555" />
+                                    <TextBlock x:Name="DashCecStatusText" Text="Android TV Ready" FontSize="13" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="CONSOLE LAUNCHER" FontSize="10.5" FontWeight="Bold" Foreground="#555555" />
+                                    <TextBlock x:Name="DashLauncherStatusText" Text="Steam Big Picture" FontSize="13" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="DISPLAY BACKEND" FontSize="10.5" FontWeight="Bold" Foreground="#555555" />
+                                    <TextBlock x:Name="DashBackendStatusText" Text="Detecting..." FontSize="13" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Activity Log -->
+                        <Border Grid.Row="2" Classes="card">
+                            <Grid RowDefinitions="Auto,*">
+                                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                                    <TextBlock Grid.Column="0" Text="Live Activity Log" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Content="Clear Log" Classes="secondary" Padding="10,4" Click="ClearLog_Click" />
+                                </Grid>
+                                <TextBox x:Name="ActivityLogBox"
+                                         Grid.Row="1"
+                                         IsReadOnly="True"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         VerticalContentAlignment="Top"
+                                         FontFamily="monospace"
+                                         FontSize="12"
+                                         Foreground="#CCCCCC"
+                                         Background="#080808" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- ==================== TAB 2: DISPLAYS & AUDIO ==================== -->
+                    <ScrollViewer x:Name="PageDisplays" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0" IsVisible="False">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Text="Displays &amp; Audio Routing" FontSize="19" FontWeight="Bold" />
+                                    <TextBlock Text="Works with any TV or monitor resolution (720p, 1080p, 1440p, 4K 60Hz/120Hz+, Ultrawide) via EDID auto-detection." FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+                                    <Button Content="Refresh Hardware" Classes="secondary" Click="RefreshHardware_Click" />
+                                    <Button Content="Save Display &amp; Audio" Classes="primary" Click="SaveDisplaysAndAudio_Click" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,16,*">
+                                <!-- Desk Profile -->
+                                <Border Grid.Column="0" Classes="card">
+                                    <StackPanel>
+                                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                                <TextBlock Text="DESK PROFILE (PC MONITOR)" FontSize="11" FontWeight="Bold" Foreground="#8A8A8A" />
+                                                <TextBlock Text="Primary Monitor &amp; Headset" FontSize="16" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Auto-Detect Native" Classes="secondary" Padding="9,5" VerticalAlignment="Center" Click="AutoDetectDeskNative_Click" />
+                                        </Grid>
+
+                                        <TextBlock Text="Target Monitor" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                        <ComboBox x:Name="CmbDeskDisplay" SelectionChanged="CmbDeskDisplay_SelectionChanged" Margin="0,0,0,8" />
+
+                                        <TextBlock Text="Supported EDID Resolutions &amp; Refresh Rates" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,5" />
+                                        <ComboBox x:Name="CmbDeskModes" SelectionChanged="CmbDeskModes_SelectionChanged" Margin="0,0,0,10" />
+
+                                        <TextBlock Text="Hardware Match Token (Connector / EDID ID)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                        <TextBox x:Name="TxtDeskToken" Margin="0,0,0,10" />
+
+                                        <Grid ColumnDefinitions="*,10,*,10,*" Margin="0,0,0,8">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Width (px)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                                <TextBox x:Name="TxtDeskWidth" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Height (px)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                                <TextBox x:Name="TxtDeskHeight" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="4">
+                                                <TextBlock Text="Refresh (Hz)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                                <TextBox x:Name="TxtDeskHz" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,12">
+                                            <Button Content="1080p" Classes="secondary" Padding="9,4" Click="PresetDesk1080_Click" />
+                                            <Button Content="1440p" Classes="secondary" Padding="9,4" Click="PresetDesk1440_Click" />
+                                            <Button Content="4K" Classes="secondary" Padding="9,4" Click="PresetDesk4K_Click" />
+                                        </StackPanel>
+
+                                        <TextBlock Text="Desk Audio Output" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                        <ComboBox x:Name="CmbDeskAudio" Margin="0,0,0,6" />
+                                        <TextBlock x:Name="TxtDeskSavedAudio" Text="" FontSize="11.5" Foreground="#555555" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Couch Profile -->
+                                <Border Grid.Column="2" Classes="card-emphasis">
+                                    <StackPanel>
+                                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                                <TextBlock Text="COUCH PROFILE (ANY TV / PROJECTOR)" FontSize="11" FontWeight="Bold" Foreground="#8A8A8A" />
+                                                <TextBlock Text="Living Room / Bedroom TV" FontSize="16" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Auto-Detect Native" Classes="secondary" Padding="9,5" VerticalAlignment="Center" Click="AutoDetectCouchNative_Click" />
+                                        </Grid>
+
+                                        <TextBlock Text="Target TV Display (turn TV on once to read EDID)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                        <ComboBox x:Name="CmbCouchDisplay" SelectionChanged="CmbCouchDisplay_SelectionChanged" Margin="0,0,0,8" />
+
+                                        <TextBlock Text="Supported TV EDID Resolutions &amp; Refresh Rates" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,5" />
+                                        <ComboBox x:Name="CmbCouchModes" SelectionChanged="CmbCouchModes_SelectionChanged" Margin="0,0,0,10" />
+
+                                        <TextBlock Text="Hardware Match Token (Connector / EDID ID)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                        <TextBox x:Name="TxtCouchToken" Margin="0,0,0,10" />
+
+                                        <Grid ColumnDefinitions="*,10,*,10,*" Margin="0,0,0,8">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="Width (px)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                                <TextBox x:Name="TxtCouchWidth" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Height (px)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                                <TextBox x:Name="TxtCouchHeight" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="4">
+                                                <TextBlock Text="Refresh (Hz)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                                                <TextBox x:Name="TxtCouchHz" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,12">
+                                            <Button Content="1080p 60" Classes="secondary" Padding="8,4" Click="PresetCouch1080_Click" />
+                                            <Button Content="1440p 120" Classes="secondary" Padding="8,4" Click="PresetCouch1440_Click" />
+                                            <Button Content="4K 60" Classes="secondary" Padding="8,4" Click="PresetCouch4K60_Click" />
+                                            <Button Content="4K 120" Classes="secondary" Padding="8,4" Click="PresetCouch4K120_Click" />
+                                        </StackPanel>
+
+                                        <TextBlock Text="Couch TV Audio Output (HDMI / Soundbar)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                        <ComboBox x:Name="CmbCouchAudio" Margin="0,0,0,6" />
+                                        <TextBlock x:Name="TxtCouchSavedAudio" Text="" FontSize="11.5" Foreground="#555555" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- ==================== TAB 3: SMART TV (VIRTUAL CEC) ==================== -->
+                    <ScrollViewer x:Name="PageTv" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0" IsVisible="False">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Text="Virtual HDMI-CEC (Smart TV Control)" FontSize="19" FontWeight="Bold" />
+                                    <TextBlock Text="Automatically wake your Smart TV, switch to the PC HDMI port, and put the TV to sleep when done." FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Save Smart TV Settings" Classes="primary" VerticalAlignment="Center" Click="SaveTvSettings_Click" />
+                            </Grid>
+
+                            <Border Classes="card" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="280,16,*" Margin="0,0,0,14">
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Smart TV Integration Driver" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <ComboBox x:Name="CmbTvControllerType">
+                                                <ComboBoxItem Content="Android TV / Google TV (ADB + WoL)" Tag="AndroidTv" />
+                                                <ComboBoxItem Content="None (Display &amp; Audio Switch Only)" Tag="None" />
+                                            </ComboBox>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Auto-Discover Google TV / Android TV on LAN" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <Grid ColumnDefinitions="Auto,10,*">
+                                                <Button x:Name="BtnScanTv" Grid.Column="0" Content="Scan Network" Classes="secondary" Click="BtnScanTv_Click" />
+                                                <ComboBox x:Name="CmbDiscoveredTvs" Grid.Column="2" SelectionChanged="CmbDiscoveredTvs_SelectionChanged" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="*,12,*,12,*">
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="TV Friendly Name" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <TextBox x:Name="TxtTvName" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="TV Static IPv4 Address" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <TextBox x:Name="TxtTvIp" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="TV MAC Address (Wake-on-LAN)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <TextBox x:Name="TxtTvMac" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="card" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="ADB Engine &amp; HDMI Input Mapping" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                    <TextBlock Text="Enable 'Developer Options -> USB / Network Debugging' on your Android TV / Google TV once, then click Pair below." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+                                        <TextBlock x:Name="TxtAdbStatus" Grid.Column="0" Text="ADB Status: Checking..." VerticalAlignment="Center" FontSize="12" Foreground="#CCCCCC" TextWrapping="Wrap" Margin="0,0,14,0" />
+                                        <Button x:Name="BtnDownloadAdb" Grid.Column="1" Content="Download Official Google ADB" Classes="secondary" VerticalAlignment="Center" Click="BtnDownloadAdb_Click" />
+                                    </Grid>
+
+                                    <Grid ColumnDefinitions="Auto,12,220,12,*" Margin="0,0,0,10">
+                                        <Button x:Name="BtnPairTv" Grid.Column="0" Content="Pair TV &amp; Detect HDMI Inputs" Classes="primary" Click="BtnPairTv_Click" />
+                                        <ComboBox x:Name="CmbHdmiInputs" Grid.Column="2" SelectionChanged="CmbHdmiInputs_SelectionChanged" />
+                                        <TextBox x:Name="TxtHdmiUri" Grid.Column="4" ToolTip.Tip="Android TV Passthrough URI" />
+                                    </Grid>
+
+                                    <TextBlock x:Name="TxtTvWizardFeedback" Text="" FontSize="12" Foreground="#D4D4D4" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="card">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Grid.Column="0" Margin="0,0,14,0" Spacing="8">
+                                        <CheckBox x:Name="ChkWakeTv" Content="Wake TV and switch to PC HDMI port when entering Couch Mode" />
+                                        <CheckBox x:Name="ChkSleepTv" Content="Put TV into standby (sleep) when returning to Desk Mode" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                                        <Button Content="Test Wake &amp; HDMI" Classes="secondary" Click="BtnTestWakeTv_Click" />
+                                        <Button Content="Test Sleep TV" Classes="secondary" Click="BtnTestSleepTv_Click" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- ==================== TAB 4: GAMES & TRIGGERS ==================== -->
+                    <ScrollViewer x:Name="PageGames" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0" IsVisible="False">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+                                <StackPanel Grid.Column="0" Margin="0,0,16,0">
+                                    <TextBlock Text="Hardware-Aware Game Optimization &amp; Triggers" FontSize="19" FontWeight="Bold" />
+                                    <TextBlock Text="Automatically scales game resolution, DLSS/FSR/XeSS, textures, and RT based on your GPU, VRAM, CPU, RAM, and TV resolution." FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Save Games &amp; Triggers" Classes="primary" VerticalAlignment="Center" Click="SaveGamesAndTriggers_Click" />
+                            </Grid>
+
+                            <!-- Hardware Auto-Optimizer Card -->
+                            <Border Classes="card-emphasis" Margin="0,0,0,14">
+                                <Grid ColumnDefinitions="*,16,270">
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="DETECTED SYSTEM &amp; AUTO-OPTIMIZATION TIERS" FontSize="11" FontWeight="Bold" Foreground="#8A8A8A" />
+                                        <TextBlock x:Name="TxtHwProfileSummary" Text="Analyzing GPU, VRAM, CPU, and RAM..." FontSize="13.5" FontWeight="SemiBold" Margin="0,3,0,3" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="TxtEvaluatedTiersSummary" Text="" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                        <TextBlock Text="Optimization Strategy" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                        <ComboBox x:Name="CmbOptimizationPref" SelectionChanged="CmbOptimizationPref_SelectionChanged">
+                                            <ComboBoxItem Content="Auto (Smart Hardware Match)" Tag="Auto" />
+                                            <ComboBoxItem Content="Prioritize Image Quality" Tag="Quality" />
+                                            <ComboBoxItem Content="Prioritize Max FPS (60/120+)" Tag="Performance" />
+                                        </ComboBox>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Smart Game Presets -->
+                            <Border Classes="card" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                            <TextBlock Text="Built-in Steam Controller Blockbusters" FontSize="15" FontWeight="SemiBold" />
+                                            <TextBlock Text="Surgically updates graphics &amp; resolution in game-profiles/*.json (including Linux Steam Proton compatdata prefixes)." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="Open Profiles Folder" Classes="secondary" VerticalAlignment="Center" Click="OpenProfilesFolder_Click" />
+                                    </Grid>
+
+                                    <ItemsControl x:Name="SmartPresetsList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="views:SmartPresetRowViewModel">
+                                                <Border Background="#0D0D0D" BorderBrush="#1F1F1F" BorderThickness="1" CornerRadius="7" Padding="12,8" Margin="0,0,0,6">
+                                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                                        <CheckBox Grid.Column="0" Content="{Binding Name}" IsChecked="{Binding IsEnabled, Mode=TwoWay}" FontWeight="SemiBold" />
+                                                        <Border Grid.Column="1" Background="#191919" CornerRadius="4" Padding="8,3" Margin="0,0,8,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding UpscalerHint}" FontSize="11" Foreground="#8A8A8A" />
+                                                        </Border>
+                                                        <Border Grid.Column="2" Background="{Binding StatusBg}" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding InstalledBadge}" FontSize="11" Foreground="{Binding StatusFg}" FontWeight="SemiBold" />
+                                                        </Border>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Universal Config Snapshots -->
+                            <Border Classes="card" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                                        <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                            <TextBlock Text="Universal Config Snapshots (Any Other Game)" FontSize="15" FontWeight="SemiBold" />
+                                            <TextBlock Text="Point to any game's config file, save its Desk settings once and its TV Couch settings once — CouchSwitch swaps them automatically." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="+ Add Custom Game" Classes="secondary" VerticalAlignment="Center" Click="AddCustomSnapshot_Click" />
+                                    </Grid>
+
+                                    <ItemsControl x:Name="CustomSnapshotsList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="views:CustomSnapshotRowViewModel">
+                                                <Border Background="#0D0D0D" BorderBrush="#1F1F1F" BorderThickness="1" CornerRadius="7" Padding="12,9" Margin="0,0,0,6">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                                            <CheckBox Content="{Binding GameName}" IsChecked="{Binding Enabled, Mode=TwoWay}" FontWeight="SemiBold" />
+                                                            <TextBlock Text="{Binding StatusSummary}" FontSize="11" Foreground="#777777" Margin="28,2,0,0" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
+                                                            <Button Content="Capture Desk" Tag="{Binding Id}" Classes="secondary" Padding="9,5" Click="CaptureDeskSnapshot_Click" />
+                                                            <Button Content="Capture Couch" Tag="{Binding Id}" Classes="secondary" Padding="9,5" Click="CaptureCouchSnapshot_Click" />
+                                                            <Button Content="Remove" Tag="{Binding Id}" Classes="secondary" Padding="9,5" Click="RemoveSnapshot_Click" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Launchers, Hotkeys & Controller -->
+                            <Border Classes="card">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="Console Launcher, Hotkeys &amp; Controller Automation" FontSize="15" FontWeight="SemiBold" />
+
+                                    <Grid ColumnDefinitions="*,12,*,12,*">
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Couch Frontend Launcher" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <ComboBox x:Name="CmbLauncher" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Couch Mode Global Hotkey" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <TextBox x:Name="TxtCouchHotkey" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="Desk Panic Global Hotkey" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,0,5" />
+                                            <TextBox x:Name="TxtDeskHotkey" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Grid x:Name="LinuxHotkeyRow" ColumnDefinitions="*,Auto" IsVisible="False">
+                                        <TextBlock x:Name="TxtLinuxHotkeyHint" Grid.Column="0" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                                        <Button x:Name="BtnInstallDesktopShortcuts" Grid.Column="1" Content="Install KDE Global Shortcuts" Classes="secondary" Click="InstallDesktopShortcuts_Click" />
+                                    </Grid>
+
+                                    <CheckBox x:Name="ChkGamescopeHdr" Content="Enable HDR in Gamescope session (--hdr-enabled)" IsVisible="False" />
+                                    <CheckBox x:Name="ChkAutoRevertExit" Content="Automatically return to Desk Mode &amp; sleep TV when console launcher and all games close" />
+                                    <CheckBox x:Name="ChkControllerChord" Content="Toggle Couch / Desk Mode by holding Start + Back (Options + Share) on controller for 1.5 seconds" />
+                                    <CheckBox x:Name="ChkControllerAutoConnect" Content="Auto-switch to Couch Mode when a wireless controller is turned on / newly connected" />
+                                    <CheckBox x:Name="ChkStartMinimized" Content="Start CouchSwitch minimized to the System Tray" />
+                                    <CheckBox x:Name="ChkStartWithOs" Content="Launch CouchSwitch automatically on login" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

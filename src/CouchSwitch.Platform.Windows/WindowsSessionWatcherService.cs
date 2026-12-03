@@ -1,13 +1,12 @@
 using System.Diagnostics;
-using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using CouchSwitch.Models;
 using Microsoft.Win32;
 
-namespace CouchSwitch.Services;
+namespace CouchSwitch.Platform.Windows;
 
-public sealed class SessionWatcherService : IDisposable
+public sealed class WindowsSessionWatcherService : ISessionWatcherService
 {
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
@@ -42,13 +41,13 @@ public sealed class SessionWatcherService : IDisposable
     private static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
     private const uint WM_CLOSE = 0x0010;
-
     private CancellationTokenSource? _watchCts;
 
     public event Action? SessionEnded;
 
-    public async Task LaunchCouchFrontendAsync(TriggerConfig triggers, Action<string>? log = null)
+    public async Task LaunchCouchFrontendAsync(AppSettings settings, Action<string>? log = null)
     {
+        var triggers = settings.Triggers;
         if (string.Equals(triggers.Launcher, "None", StringComparison.OrdinalIgnoreCase))
             return;
 
@@ -69,7 +68,6 @@ public sealed class SessionWatcherService : IDisposable
             return;
         }
 
-        // Default: Steam Big Picture
         if (FindBigPictureWindows().Count > 0)
         {
             log?.Invoke("Closing misplaced Steam Big Picture window before re-opening on TV...");
@@ -78,7 +76,6 @@ public sealed class SessionWatcherService : IDisposable
         }
         else
         {
-            // Give Windows DWM & Steam SDL 1.5s to register the new primary TV display (WM_DISPLAYCHANGE)
             await Task.Delay(1500);
         }
 
@@ -173,7 +170,7 @@ public sealed class SessionWatcherService : IDisposable
         catch (OperationCanceledException) { }
     }
 
-    public static bool IsFrontendOpen(string launcher)
+    public bool IsFrontendOpen(string launcher)
     {
         if (string.Equals(launcher, "Playnite", StringComparison.OrdinalIgnoreCase))
         {

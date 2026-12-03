@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CouchSwitch</RootNamespace>
+    <Version>2.0.0</Version>
+    <Authors>Marcelo Ferreira</Authors>
+    <Product>CouchSwitch</Product>
+  </PropertyGroup>
+
+</Project>
