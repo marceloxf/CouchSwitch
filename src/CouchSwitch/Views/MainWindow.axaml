@@ -64,7 +64,7 @@
                     </StackPanel>
 
                     <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom">
-                        <TextBlock x:Name="HotkeyHintSidebar" Text="Couch: Ctrl+Alt+T&#x0a;Desk Panic: Ctrl+Alt+M" FontSize="11.5" Foreground="#555555" Margin="6,0,6,10" TextWrapping="Wrap" />
+                        <TextBlock x:Name="HotkeyHintSidebar" Text="Couch: Ctrl+Alt+C&#x0a;Desk Panic: Ctrl+Alt+M" FontSize="11.5" Foreground="#555555" Margin="6,0,6,10" TextWrapping="Wrap" />
                         <Button Content="Quit CouchSwitch" Classes="secondary" HorizontalAlignment="Stretch" Click="QuitApp_Click" />
                     </StackPanel>
                 </DockPanel>

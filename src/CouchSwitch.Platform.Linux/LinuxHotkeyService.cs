@@ -34,11 +34,14 @@ public sealed class LinuxHotkeyService : IHotkeyService
             string couchDesktop = Path.Combine(appsDir, "couchswitch-couch.desktop");
             string deskDesktop = Path.Combine(appsDir, "couchswitch-desk.desktop");
 
+            string kdeCouch = ConvertToKdeShortcut(couchChord, "Ctrl+Alt+C");
+            string kdeDesk = ConvertToKdeShortcut(deskChord, "Ctrl+Alt+M");
+
             File.WriteAllText(couchDesktop,
-                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Switch to Couch Mode\nExec=\"{exePath}\" --couch\nNoDisplay=true\nCategories=Utility;\n");
+                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Switch to Couch Mode\nExec=\"{exePath}\" --couch\nX-KDE-Shortcuts={kdeCouch}\nNoDisplay=true\nCategories=Utility;\n");
 
             File.WriteAllText(deskDesktop,
-                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Return to Desk Mode\nExec=\"{exePath}\" --desk\nNoDisplay=true\nCategories=Utility;\n");
+                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Return to Desk Mode\nExec=\"{exePath}\" --desk\nX-KDE-Shortcuts={kdeDesk}\nNoDisplay=true\nCategories=Utility;\n");
 
             string kwrite = LinuxProcessHelper.CommandExists("kwriteconfig6") ? "kwriteconfig6"
                           : LinuxProcessHelper.CommandExists("kwriteconfig5") ? "kwriteconfig5"
@@ -50,16 +53,13 @@ public sealed class LinuxHotkeyService : IHotkeyService
                 return true;
             }
 
-            string kdeCouch = ConvertToKdeShortcut(couchChord, "Ctrl+Alt+T");
-            string kdeDesk = ConvertToKdeShortcut(deskChord, "Ctrl+Alt+M");
-
             LinuxProcessHelper.Run(kwrite, new[]
             {
                 "--file", "kglobalshortcutsrc",
                 "--group", "services",
                 "--group", "couchswitch-couch.desktop",
                 "--key", "_launch",
-                kdeCouch
+                $"{kdeCouch},none,CouchSwitch: Switch to Couch Mode"
             }, 3000);
 
             LinuxProcessHelper.Run(kwrite, new[]
@@ -68,15 +68,19 @@ public sealed class LinuxHotkeyService : IHotkeyService
                 "--group", "services",
                 "--group", "couchswitch-desk.desktop",
                 "--key", "_launch",
-                kdeDesk
+                $"{kdeDesk},none,CouchSwitch: Return to Desk Mode"
             }, 3000);
 
-            if (LinuxProcessHelper.CommandExists("qdbus6"))
+            if (LinuxProcessHelper.CommandExists("kbuildsycoca6"))
             {
-                LinuxProcessHelper.Run("qdbus6", new[] { "org.kde.kglobalaccel", "/kglobalaccel", "org.kde.KGlobalAccel.blockGlobalShortcuts", "false" }, 2000);
+                LinuxProcessHelper.Run("kbuildsycoca6", Array.Empty<string>(), 5000);
             }
 
-            message = $"Registered KDE Plasma shortcuts ({kdeCouch} for Couch, {kdeDesk} for Desk). Re-login or open System Settings -> Shortcuts if needed.";
+            string conflictNote = kdeCouch.Equals("Ctrl+Alt+T", StringComparison.OrdinalIgnoreCase)
+                ? " Note: KDE Plasma binds Ctrl+Alt+T to Konsole by default — use Ctrl+Alt+C to avoid conflicts."
+                : "";
+
+            message = $"Registered KDE Plasma shortcuts ({kdeCouch} for Couch, {kdeDesk} for Desk). Open System Settings -> Keyboard -> Shortcuts -> CouchSwitch to verify or activate.{conflictNote}";
             return true;
         }
         catch (Exception ex)

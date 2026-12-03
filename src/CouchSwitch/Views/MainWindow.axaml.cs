@@ -745,7 +745,8 @@ public partial class MainWindow : Window
 
     private void InstallDesktopShortcuts_Click(object? sender, RoutedEventArgs e)
     {
-        string couch = string.IsNullOrWhiteSpace(TxtCouchHotkey.Text) ? "Ctrl+Alt+T" : TxtCouchHotkey.Text.Trim();
+        string defaultCouch = OperatingSystem.IsLinux() ? "Ctrl+Alt+C" : "Ctrl+Alt+T";
+        string couch = string.IsNullOrWhiteSpace(TxtCouchHotkey.Text) ? defaultCouch : TxtCouchHotkey.Text.Trim();
         string desk = string.IsNullOrWhiteSpace(TxtDeskHotkey.Text) ? "Ctrl+Alt+M" : TxtDeskHotkey.Text.Trim();
         _orchestrator.Hotkeys.TryInstallDesktopShortcuts(couch, desk, out string msg);
         TxtLinuxHotkeyHint.Text = msg;
@@ -768,8 +769,9 @@ public partial class MainWindow : Window
             if (target != null) target.Enabled = row.Enabled;
         }
 
+        string defaultCouch = OperatingSystem.IsLinux() ? "Ctrl+Alt+C" : "Ctrl+Alt+T";
         s.Triggers.Launcher = GetSelectedTag(CmbLauncher, "SteamBigPicture");
-        s.Triggers.CouchHotkey = string.IsNullOrWhiteSpace(TxtCouchHotkey.Text) ? "Ctrl+Alt+T" : TxtCouchHotkey.Text.Trim();
+        s.Triggers.CouchHotkey = string.IsNullOrWhiteSpace(TxtCouchHotkey.Text) ? defaultCouch : TxtCouchHotkey.Text.Trim();
         s.Triggers.DeskHotkey = string.IsNullOrWhiteSpace(TxtDeskHotkey.Text) ? "Ctrl+Alt+M" : TxtDeskHotkey.Text.Trim();
         s.Triggers.GamescopeEnableHdr = ChkGamescopeHdr.IsChecked == true;
         s.Triggers.AutoRevertOnLauncherExit = ChkAutoRevertExit.IsChecked == true;

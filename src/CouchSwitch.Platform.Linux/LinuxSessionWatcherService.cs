@@ -98,8 +98,7 @@ public sealed class LinuxSessionWatcherService : ISessionWatcherService
 
         try
         {
-            if (GameProfileService.IsAnyLinuxProcessMatching(new[] { "steamwebhelper" }) &&
-                LinuxProcessHelper.CommandExists("steam"))
+            if (IsSteamBigPictureWindowOpen() && LinuxProcessHelper.CommandExists("steam"))
             {
                 Process.Start(new ProcessStartInfo("steam", "steam://close/bigpicture") { UseShellExecute = false });
             }
@@ -130,7 +129,7 @@ public sealed class LinuxSessionWatcherService : ISessionWatcherService
         try
         {
             bool seenActive = false;
-            for (int i = 0; i < 40 && !ct.IsCancellationRequested; i++)
+            for (int i = 0; i < 60 && !ct.IsCancellationRequested; i++)
             {
                 if (IsFrontendOpen(launcher))
                 {
@@ -178,17 +177,47 @@ public sealed class LinuxSessionWatcherService : ISessionWatcherService
 
         if (string.Equals(launcher, "SteamBigPicture", StringComparison.OrdinalIgnoreCase))
         {
-            // Check Gamescope or Steam Big Picture window / gamepadui mode
-            if (GameProfileService.IsAnyLinuxProcessMatching(new[] { "-gamepadui", "-bigpicture" }))
-                return true;
+            return IsSteamBigPictureWindowOpen();
+        }
 
-            // Check KWin/X11 window title when wmctrl is available
-            if (LinuxProcessHelper.CommandExists("wmctrl"))
+        return false;
+    }
+
+    private static bool IsSteamBigPictureWindowOpen()
+    {
+        // Primary: inspect X11 / XWayland window list via xprop (Steam runs via XWayland on Linux)
+        if (LinuxProcessHelper.CommandExists("xprop"))
+        {
+            var (rc, stdOut, _) = LinuxProcessHelper.Run("xprop", new[] { "-root", "_NET_CLIENT_LIST" }, 2000);
+            if (rc == 0 && !string.IsNullOrWhiteSpace(stdOut))
             {
-                var (rc, stdOut, _) = LinuxProcessHelper.Run("wmctrl", new[] { "-l" }, 2000);
-                if (rc == 0 && stdOut.Contains("Big Picture", StringComparison.OrdinalIgnoreCase))
-                    return true;
+                int hashIdx = stdOut.IndexOf('#');
+                if (hashIdx >= 0)
+                {
+                    var windowIds = stdOut[(hashIdx + 1)..]
+                        .Split(new[] { ',', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+
+                    foreach (string wid in windowIds)
+                    {
+                        var (wrc, wOut, _) = LinuxProcessHelper.Run("xprop", new[] { "-id", wid, "WM_CLASS", "_NET_WM_NAME", "WM_NAME" }, 1500);
+                        if (wrc != 0 || string.IsNullOrWhiteSpace(wOut)) continue;
+
+                        bool isSteam = wOut.Contains("steam", StringComparison.OrdinalIgnoreCase);
+                        bool isBigPicture = wOut.Contains("Big Picture", StringComparison.OrdinalIgnoreCase);
+                        if (isSteam && isBigPicture)
+                            return true;
+                    }
+                    return false;
+                }
             }
+        }
+
+        // Fallback: wmctrl window list
+        if (LinuxProcessHelper.CommandExists("wmctrl"))
+        {
+            var (rc, stdOut, _) = LinuxProcessHelper.Run("wmctrl", new[] { "-l" }, 2000);
+            if (rc == 0 && stdOut.Contains("Big Picture", StringComparison.OrdinalIgnoreCase))
+                return true;
         }
 
         return false;

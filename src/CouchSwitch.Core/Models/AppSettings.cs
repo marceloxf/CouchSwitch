@@ -33,7 +33,7 @@ public class TriggerConfig
     public bool GamescopeEnableHdr { get; set; } = false;
     public string GamescopeExtraArgs { get; set; } = "";
     public bool AutoRevertOnLauncherExit { get; set; } = true;
-    public string CouchHotkey { get; set; } = "Ctrl+Alt+T";
+    public string CouchHotkey { get; set; } = OperatingSystem.IsLinux() ? "Ctrl+Alt+C" : "Ctrl+Alt+T";
     public string DeskHotkey { get; set; } = "Ctrl+Alt+M";
     public bool AutoSwitchOnControllerConnect { get; set; } = false;
     public bool EnableControllerChord { get; set; } = true; // Guide/Start+Back hold
