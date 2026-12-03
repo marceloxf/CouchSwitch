@@ -38,10 +38,10 @@ public sealed class LinuxHotkeyService : IHotkeyService
             string kdeDesk = ConvertToKdeShortcut(deskChord, "Ctrl+Alt+M");
 
             File.WriteAllText(couchDesktop,
-                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Switch to Couch Mode\nExec=\"{exePath}\" --couch\nX-KDE-Shortcuts={kdeCouch}\nNoDisplay=true\nCategories=Utility;\n");
+                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Switch to Couch Mode\nIcon=video-display\nExec=\"{exePath}\" --couch\nX-KDE-Shortcuts={kdeCouch}\nX-KDE-GlobalAccel-CommandShortcut=true\nNoDisplay=true\nCategories=Utility;\n");
 
             File.WriteAllText(deskDesktop,
-                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Return to Desk Mode\nExec=\"{exePath}\" --desk\nX-KDE-Shortcuts={kdeDesk}\nNoDisplay=true\nCategories=Utility;\n");
+                $"[Desktop Entry]\nType=Application\nName=CouchSwitch: Return to Desk Mode\nIcon=video-display\nExec=\"{exePath}\" --desk\nX-KDE-Shortcuts={kdeDesk}\nX-KDE-GlobalAccel-CommandShortcut=true\nNoDisplay=true\nCategories=Utility;\n");
 
             string kwrite = LinuxProcessHelper.CommandExists("kwriteconfig6") ? "kwriteconfig6"
                           : LinuxProcessHelper.CommandExists("kwriteconfig5") ? "kwriteconfig5"

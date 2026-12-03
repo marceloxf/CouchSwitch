@@ -180,6 +180,8 @@ public class AndroidTvController : ITvController
         if (!string.IsNullOrWhiteSpace(config.MacAddress))
         {
             SendWakeOnLan(config.MacAddress);
+            await Task.Delay(300, ct);
+            SendWakeOnLan(config.MacAddress);
         }
 
         if (string.IsNullOrWhiteSpace(config.IpAddress)) return;
@@ -187,21 +189,8 @@ public class AndroidTvController : ITvController
         string adb = ResolveAdbPath(config.AdbPath);
         string endpoint = $"{config.IpAddress}:5555";
 
-        // Retry ADB connect for TVs using Suspend-to-RAM whose Ethernet takes 2-4s to renegotiate after WoL
-        bool connected = false;
-        for (int attempt = 0; attempt < 4 && !ct.IsCancellationRequested; attempt++)
-        {
-            string outStr = await RunAdbAsync(adb, $"connect {endpoint}", 2500);
-            if (outStr.Contains("connected to", StringComparison.OrdinalIgnoreCase))
-            {
-                connected = true;
-                break;
-            }
-            await Task.Delay(1200, ct);
-        }
-
-        if (!connected && !ct.IsCancellationRequested)
-            await RunAdbAsync(adb, $"connect {endpoint}", 3000);
+        // Purge stale 'offline' ADB state and wait for TV Ethernet/Wi-Fi to finish WoL wakeup
+        await EnsureAdbOnlineAsync(adb, endpoint, config.MacAddress, maxAttempts: 10, ct);
 
         await RunAdbAsync(adb, $"-s {endpoint} shell input keyevent 224", 3000); // KEYCODE_WAKEUP
         await Task.Delay(1200, ct);
@@ -219,6 +208,7 @@ public class AndroidTvController : ITvController
 
         string adb = ResolveAdbPath(config.AdbPath);
         string endpoint = $"{config.IpAddress}:5555";
+        await EnsureAdbOnlineAsync(adb, endpoint, config.MacAddress, maxAttempts: 3, ct);
         await RunAdbAsync(adb, $"-s {endpoint} shell am start -a android.intent.action.VIEW -d \"{config.HdmiUri}\"", 3000);
     }
 
@@ -228,8 +218,41 @@ public class AndroidTvController : ITvController
 
         string adb = ResolveAdbPath(config.AdbPath);
         string endpoint = $"{config.IpAddress}:5555";
-        await RunAdbAsync(adb, $"connect {endpoint}", 3000);
+        await EnsureAdbOnlineAsync(adb, endpoint, macAddress: null, maxAttempts: 2, ct);
         await RunAdbAsync(adb, $"-s {endpoint} shell input keyevent 223", 3000); // KEYCODE_SLEEP
+        // Disconnect cleanly so adb does not cache a stale 'offline' socket during TV standby
+        await RunAdbAsync(adb, $"disconnect {endpoint}", 2000);
+    }
+
+    private static async Task<bool> EnsureAdbOnlineAsync(string adb, string endpoint, string? macAddress, int maxAttempts, CancellationToken ct)
+    {
+        if (await IsAdbEndpointOnlineAsync(adb, endpoint))
+            return true;
+
+        for (int attempt = 0; attempt < maxAttempts && !ct.IsCancellationRequested; attempt++)
+        {
+            // Clear stale offline entry before reconnecting
+            await RunAdbAsync(adb, $"disconnect {endpoint}", 2000);
+
+            if (attempt > 0 && attempt % 2 == 0 && !string.IsNullOrWhiteSpace(macAddress))
+            {
+                SendWakeOnLan(macAddress);
+            }
+
+            await RunAdbAsync(adb, $"connect {endpoint}", 2500);
+            if (await IsAdbEndpointOnlineAsync(adb, endpoint))
+                return true;
+
+            await Task.Delay(1200, ct);
+        }
+
+        return false;
+    }
+
+    private static async Task<bool> IsAdbEndpointOnlineAsync(string adb, string endpoint)
+    {
+        string devicesOut = await RunAdbAsync(adb, "devices", 2500);
+        return devicesOut.Contains($"{endpoint}\tdevice", StringComparison.OrdinalIgnoreCase);
     }
 
     public static void SendWakeOnLan(string macAddress)
@@ -248,9 +271,50 @@ public class AndroidTvController : ITvController
             for (int i = 0; i < 6; i++) packet[i] = 0xFF;
             for (int i = 0; i < 16; i++) Buffer.BlockCopy(macBytes, 0, packet, 6 + i * 6, 6);
 
-            using var udp = new UdpClient();
-            udp.EnableBroadcast = true;
-            udp.Send(packet, packet.Length, new IPEndPoint(IPAddress.Broadcast, 9));
+            bool sentOnInterface = false;
+            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != OperationalStatus.Up ||
+                    ni.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                    continue;
+
+                foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                {
+                    if (ua.Address.AddressFamily != AddressFamily.InterNetwork) continue;
+                    byte[] ipBytes = ua.Address.GetAddressBytes();
+                    if (ipBytes[0] == 169 && ipBytes[1] == 254) continue;
+
+                    try
+                    {
+                        using var udp = new UdpClient(new IPEndPoint(ua.Address, 0));
+                        udp.EnableBroadcast = true;
+
+                        // Directed subnet broadcast (required on Linux where 255.255.255.255 may be dropped)
+                        if (ua.IPv4Mask != null)
+                        {
+                            byte[] maskBytes = ua.IPv4Mask.GetAddressBytes();
+                            byte[] bcastBytes = new byte[4];
+                            for (int i = 0; i < 4; i++)
+                                bcastBytes[i] = (byte)(ipBytes[i] | ~maskBytes[i]);
+
+                            var subnetBroadcast = new IPAddress(bcastBytes);
+                            udp.Send(packet, packet.Length, new IPEndPoint(subnetBroadcast, 9));
+                            udp.Send(packet, packet.Length, new IPEndPoint(subnetBroadcast, 7));
+                        }
+
+                        udp.Send(packet, packet.Length, new IPEndPoint(IPAddress.Broadcast, 9));
+                        sentOnInterface = true;
+                    }
+                    catch { }
+                }
+            }
+
+            if (!sentOnInterface)
+            {
+                using var fallback = new UdpClient();
+                fallback.EnableBroadcast = true;
+                fallback.Send(packet, packet.Length, new IPEndPoint(IPAddress.Broadcast, 9));
+            }
         }
         catch { }
     }
