@@ -300,6 +300,18 @@ public partial class MainWindow : Window
         ChkWakeTv.IsChecked = tv.WakeTvOnCouch;
         ChkSleepTv.IsChecked = tv.SleepTvOnDesk;
 
+        if (!string.IsNullOrWhiteSpace(tv.IpAddress))
+        {
+            string labelName = string.IsNullOrWhiteSpace(tv.FriendlyName) ? "Saved TV" : tv.FriendlyName;
+            var savedDevice = new DiscoveredTvDevice(labelName, tv.IpAddress, tv.MacAddress);
+            CmbDiscoveredTvs.ItemsSource = new List<DiscoveredTvDevice> { savedDevice };
+            CmbDiscoveredTvs.SelectedIndex = 0;
+
+            TxtTvWizardFeedback.Text = string.IsNullOrWhiteSpace(tv.MacAddress)
+                ? $"Configured TV: {labelName} ({tv.IpAddress}). No need to scan again."
+                : $"Configured TV ready: {labelName} ({tv.IpAddress} — {tv.MacAddress}). No need to scan again — CouchSwitch will wake it from standby automatically.";
+        }
+
         if (!string.IsNullOrWhiteSpace(tv.HdmiUri))
         {
             var currentOpt = new List<HdmiInputOption>
@@ -561,9 +573,24 @@ public partial class MainWindow : Window
         {
             var progress = new Progress<string>(msg => TxtTvWizardFeedback.Text = msg);
             var found = await _orchestrator.AndroidTv.ScanNetworkForGoogleTvsAsync(progress);
-            CmbDiscoveredTvs.ItemsSource = found;
             if (found.Count > 0)
+            {
+                CmbDiscoveredTvs.ItemsSource = found;
                 CmbDiscoveredTvs.SelectedIndex = 0;
+            }
+            else if (!string.IsNullOrWhiteSpace(_orchestrator.Settings.Tv.IpAddress))
+            {
+                var tv = _orchestrator.Settings.Tv;
+                string labelName = string.IsNullOrWhiteSpace(tv.FriendlyName) ? "Saved TV" : tv.FriendlyName;
+                var savedDevice = new DiscoveredTvDevice(labelName, tv.IpAddress, tv.MacAddress);
+                CmbDiscoveredTvs.ItemsSource = new List<DiscoveredTvDevice> { savedDevice };
+                CmbDiscoveredTvs.SelectedIndex = 0;
+                TxtTvWizardFeedback.Text = $"No awake TVs responded to scan (normal if TV is in standby). Your saved TV ({tv.IpAddress}) is already configured and ready to wake.";
+            }
+            else
+            {
+                CmbDiscoveredTvs.ItemsSource = found;
+            }
         }
         finally
         {
@@ -639,8 +666,12 @@ public partial class MainWindow : Window
     {
         SyncTvFieldsToSettings();
         _orchestrator.Settings.Save();
+        LoadTvTab();
         RefreshDashboardSummaries();
-        TxtTvWizardFeedback.Text = "Smart TV settings saved.";
+        var tv = _orchestrator.Settings.Tv;
+        TxtTvWizardFeedback.Text = !string.IsNullOrWhiteSpace(tv.IpAddress)
+            ? $"Saved! Configured TV ready: {(string.IsNullOrWhiteSpace(tv.FriendlyName) ? "TV" : tv.FriendlyName)} ({tv.IpAddress}). No need to scan again."
+            : "Smart TV settings saved.";
         _orchestrator.Log("Saved Smart TV (Virtual HDMI-CEC) configuration.");
     }
 

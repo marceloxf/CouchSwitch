@@ -64,23 +64,30 @@ public sealed class LinuxSessionWatcherService : ISessionWatcherService
         if (LinuxProcessHelper.CommandExists("steam"))
         {
             bool steamRunning = GameProfileService.IsAnyLinuxProcessMatching(new[] { "steamwebhelper", "/steam " });
-            if (steamRunning)
-            {
-                Process.Start(new ProcessStartInfo("steam", "steam://open/bigpicture") { UseShellExecute = false });
-            }
-            else
-            {
-                Process.Start(new ProcessStartInfo("steam", "-bigpicture") { UseShellExecute = false });
-            }
+            string steamArg = steamRunning ? "steam://open/bigpicture" : "-bigpicture";
+            StartDetachedSilent("steam", steamArg);
         }
         else if (LinuxProcessHelper.CommandExists("xdg-open"))
         {
-            Process.Start(new ProcessStartInfo("xdg-open", "steam://open/bigpicture") { UseShellExecute = false });
+            StartDetachedSilent("xdg-open", "steam://open/bigpicture");
         }
         else
         {
             log?.Invoke("Steam binary not found in PATH.");
         }
+    }
+
+    private static void StartDetachedSilent(string command, string argument)
+    {
+        string escapedCmd = command.Replace("'", "'\\''");
+        string escapedArg = argument.Replace("'", "'\\''");
+        var psi = new ProcessStartInfo("/bin/sh")
+        {
+            UseShellExecute = false
+        };
+        psi.ArgumentList.Add("-c");
+        psi.ArgumentList.Add($"'{escapedCmd}' '{escapedArg}' >/dev/null 2>&1 &");
+        Process.Start(psi);
     }
 
     public void CloseCouchFrontend()
@@ -100,7 +107,7 @@ public sealed class LinuxSessionWatcherService : ISessionWatcherService
         {
             if (IsSteamBigPictureWindowOpen() && LinuxProcessHelper.CommandExists("steam"))
             {
-                Process.Start(new ProcessStartInfo("steam", "steam://close/bigpicture") { UseShellExecute = false });
+                StartDetachedSilent("steam", "steam://close/bigpicture");
             }
         }
         catch { }
