@@ -1,0 +1,11 @@
+{
+  "id": "re5",
+  "name": "Resident Evil 5",
+  "configPath": "%USERPROFILE%\\Documents\\CAPCOM\\RESIDENT EVIL 5\\config.ini",
+  "format": "regex",
+  "processNames": ["re5dx9"],
+  "adaptiveRules": [
+    { "pattern": "(?m)^Resolution=\\d+x\\d+", "replacement": "Resolution={TARGET_WIDTH}x{TARGET_HEIGHT}" },
+    { "pattern": "(?m)^RefreshRate=\\d+(\\.\\d+)?Hz", "replacement": "RefreshRate={TARGET_HZ}.00Hz" }
+  ]
+}

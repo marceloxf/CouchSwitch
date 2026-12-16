@@ -16,7 +16,7 @@ Connecting a gaming PC to both a desk monitor and a television (`1080p`, `1440p`
 2. **Unreliable Display & Audio Switching:** Extended desktop layouts frequently open fullscreen games on the wrong screen, drop high-refresh desk modes (`144Hz`–`300Hz`), or leave audio routed to desk headphones while gaming on the TV.
 3. **Display and Hardware Graphics Mismatches:** Graphics settings tuned for a desk monitor rarely match the pixel demand of a television. Moving between a `1080p` monitor and a `4K` TV — or running demanding titles on mid-range VRAM — typically requires manually reconfiguring resolution, upscaling (DLSS, FSR, XeSS), ray tracing, and texture budgets before every session.
 
-**CouchSwitch v2.0** resolves these issues in a cross-platform, self-contained executable for **Linux** (KDE Plasma Wayland primary, plus Hyprland, wlroots, and X11) and **Windows 10/11**.
+**CouchSwitch** resolves these issues in a cross-platform, self-contained executable for **Linux** (KDE Plasma Wayland primary, plus Hyprland, wlroots, and X11) and **Windows 10/11**.
 
 > **Supported Display Topology:** CouchSwitch is currently designed for single-PC setups connected to one desk monitor and one television (exclusive one-to-one display switching).
 
@@ -43,7 +43,7 @@ Connecting a gaming PC to both a desk monitor and a television (`1080p`, `1440p`
 
 ### Hardware-Aware Game Optimization & Proton Support
 - **Cross-Platform System Profiling:** Reads GPU model tier, dedicated VRAM (`/sys/class/drm/card*/device/mem_info_vram_total` or `nvidia-smi` on Linux; 64-bit Display Class registry on Windows), CPU core/thread count (including `X3D` V-Cache detection), and total system RAM.
-- **Automatic Steam Proton `compatdata` Mapping (Linux):** Automatically parses Steam `libraryfolders.vdf` (native and Flatpak Steam, plus Heroic/Lutris prefixes) and maps all **26 built-in game profiles** directly into each game's `compatdata/<appid>/pfx/drive_c/users/steamuser` directory with case-insensitive path resolution.
+- **Automatic Steam Proton `compatdata` & Library Mapping:** Automatically parses Steam `libraryfolders.vdf` (Windows multi-drive libraries plus native/Flatpak Steam, Heroic, and Lutris prefixes on Linux) and maps all **40 built-in game profiles** directly into each game's `{STEAM_COMMON}` install folder or `compatdata/<appid>/pfx/drive_c/users/steamuser` directory with case-insensitive path resolution.
 - **Dynamic Pixel-Demand Matching:** Evaluates `Width x Height x RefreshRate` against GPU/VRAM/CPU/RAM to select `NativeUltra`, `QualityUpscale`, `BalancedUpscale`, or `PerformanceUpscale` with vendor-matched upscaling (`DLSS`, `FSR`, `XeSS`) and VRAM texture guardrails.
 - **Universal Config Snapshots:** Capture and automatically swap Desk and Couch config files (`.xml`, `.ini`, `.cfg`, `.json`) for any other game.
 
@@ -87,7 +87,7 @@ Connecting a gaming PC to both a desk monitor and a television (`1080p`, `1440p`
 3. In CouchSwitch's **Smart TV (CEC)** tab, select **Android TV / Google TV (ADB + WoL)**, click **Scan Network**, click **Pair TV & Detect HDMI Inputs**, accept the prompt on the TV screen, choose your PC's HDMI input, and click **Save Smart TV Settings**.
 
 ### Step 4: Configure Game Optimization, Hotkeys & Triggers
-1. Open **Games & Triggers**, confirm your detected hardware tiers, choose your **Optimization Strategy**, and toggle any of the **26 Built-in Game Presets** or add custom games via **Universal Config Snapshots**.
+1. Open **Games & Triggers**, confirm your detected hardware tiers, choose your **Optimization Strategy**, and toggle any of the **40 Built-in Game Presets** or add custom games via **Universal Config Snapshots**.
 2. Choose your **Couch Frontend Launcher** (`Steam Big Picture`, `Gamescope + Steam`, `Playnite Fullscreen`, or `None`).
 3. On **KDE Plasma (Linux)**, click **Install KDE Global Shortcuts** to bind your Couch and Desk hotkeys to `CouchSwitch --couch` and `CouchSwitch --desk`.
 4. Click **Save Games & Triggers**.
@@ -110,7 +110,7 @@ CouchSwitch --probe      # Print detected hardware, displays, audio, and game pr
 
 ## Built-in Adaptive Game Profiles
 
-The [`game-profiles/`](game-profiles/) directory provides non-destructive configuration rules for 26 controller-friendly titles (automatically mapped to Steam Proton `compatdata` prefixes on Linux and standard AppData/Documents paths on Windows):
+The [`game-profiles/`](game-profiles/) directory provides non-destructive configuration rules for 40 controller-friendly titles (`{STEAM_COMMON}` auto-discovers Steam Libraries across drives on both Windows and Linux, and Windows `AppData`/`Documents` paths are mapped automatically to Steam Proton `compatdata` prefixes on Linux):
 
 | Title | Configuration Target | Adaptive Adjustments |
 | :--- | :--- | :--- |
@@ -131,9 +131,23 @@ The [`game-profiles/`](game-profiles/) directory provides non-destructive config
 | **Grand Theft Auto V Enhanced** | `%USERPROFILE%\Documents\Rockstar Games\GTAV Enhanced\settings.xml` | Resolution, refresh rate, DLSS/FSR3 tier |
 | **Hogwarts Legacy** | `%LOCALAPPDATA%\Hogwarts Legacy\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution, DLSS/FSR2/XeSS mode, RT shadow/reflection guardrails |
 | **It Takes Two** | `%LOCALAPPDATA%\ItTakesTwo\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
+| **Lies of P** | `{STEAM_COMMON}\Lies of P\LiesofP\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
 | **Palworld** | `%LOCALAPPDATA%\Pal\Saved\Config\Windows\GameUserSettings.ini` | Resolution, DLSS mode, VRAM texture quality |
 | **Persona 3 Reload** | `%LOCALAPPDATA%\P3R\Saved\Config\*\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
 | **Red Dead Redemption 2** | `%USERPROFILE%\Documents\Rockstar Games\Red Dead Redemption 2\Settings\system.xml` | Resolution, refresh rate, DLSS/FSR2 tier, VRAM texture quality |
+| **Resident Evil 0 HD Remaster** | `%LOCALAPPDATA%\CAPCOM\RE0\config.ini` | Output resolution, refresh rate sync |
+| **Resident Evil 2** | `{STEAM_COMMON}\RESIDENT EVIL 2 BIOHAZARD RE2\re2_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil 3** | `{STEAM_COMMON}\RE3\re3_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil 4 (2005)** | `%USERPROFILE%\Documents\My Games\Capcom\RE4\config.ini` | Output resolution and refresh rate sync |
+| **Resident Evil 4 (2023)** | `{STEAM_COMMON}\RESIDENT EVIL 4 BIOHAZARD RE4\local_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil 5** | `%USERPROFILE%\Documents\CAPCOM\RESIDENT EVIL 5\config.ini` | Output resolution, refresh rate sync |
+| **Resident Evil 6** | `%USERPROFILE%\Documents\CAPCOM\RESIDENT EVIL 6\config.ini` | Output resolution, refresh rate sync |
+| **Resident Evil 7: Biohazard** | `{STEAM_COMMON}\RESIDENT EVIL 7 biohazard\re7_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil HD Remaster** | `%LOCALAPPDATA%\CAPCOM\Resident Evil - biohazard @HD REMASTER\config.ini` | Output resolution, refresh rate sync |
+| **Resident Evil Requiem** | `{STEAM_COMMON}\RESIDENT EVIL requiem BIOHAZARD requiem\config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil Revelations** | `%LOCALAPPDATA%\CAPCOM\RESIDENT EVIL REVELATIONS\config.ini` | Output resolution, refresh rate sync |
+| **Resident Evil Revelations 2** | `%LOCALAPPDATA%\CAPCOM\RESIDENT EVIL REVELATIONS2\config.ini` | Output resolution, refresh rate sync |
+| **Resident Evil Village** | `{STEAM_COMMON}\Resident Evil Village BIOHAZARD VILLAGE\config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
 | **Sekiro: Shadows Die Twice** | `%APPDATA%\Sekiro\*\GraphicsConfig.xml` | Window/Fullscreen resolution, VRAM texture quality |
 | **Silent Hill 2** | `%LOCALAPPDATA%\SilentHill2\Saved\Config\Windows\GameUserSettings.ini` | Resolution sync, VRAM texture, shadow, and reflection scalability |
 | **Star Wars Jedi: Survivor** | `%LOCALAPPDATA%\SwGame\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
@@ -168,7 +182,7 @@ dotnet publish src/CouchSwitch/CouchSwitch.csproj \
 
 ## Project Structure
 
-- `src/CouchSwitch.Core/` — Shared domain models, `IPlatformServices` contracts, hardware tier evaluator, 26-title game profile patcher with Linux Proton `compatdata` resolver, Android TV WoL/ADB controller, `ModeOrchestrator`, and single-instance IPC.
+- `src/CouchSwitch.Core/` — Shared domain models, `IPlatformServices` contracts, hardware tier evaluator, 40-title game profile patcher with Steam `{STEAM_COMMON}` and Linux Proton `compatdata` resolvers, Android TV WoL/ADB controller, `ModeOrchestrator`, and single-instance IPC.
 - `src/CouchSwitch.Platform.Linux/` — Native Linux drivers (`kscreen-doctor -j`, `hyprctl`, `wlr-randr`, `xrandr`, PipeWire `pactl`, `/sys/class/drm` VRAM/EDID probe, `/dev/input/js*` gamepad watcher, Steam/Gamescope session watcher, KDE shortcut installer, XDG autostart).
 - `src/CouchSwitch.Platform.Windows/` — Native Windows drivers (Win32 CCD topology switching, CoreAudio COM routing, WMI/Registry hardware probe, XInput/RawInput watcher, Win32 `RegisterHotKey`, Steam/Playnite session watcher, Registry Run startup).
 - `src/CouchSwitch/` — Cross-platform Avalonia UI monochrome dashboard, system tray icon, in-memory vector icon renderer, and headless CLI entry point.

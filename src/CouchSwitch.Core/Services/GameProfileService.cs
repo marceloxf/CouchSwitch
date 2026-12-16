@@ -373,6 +373,12 @@ public class GameProfileService
 
     private static List<string> ResolveProfilePaths(GameProfileDefinition profile, List<string> protonUserRoots)
     {
+        if (!string.IsNullOrWhiteSpace(profile.ConfigPath) &&
+            profile.ConfigPath.Contains("{STEAM_COMMON}", StringComparison.OrdinalIgnoreCase))
+        {
+            return ResolveSteamCommonPaths(profile.ConfigPath);
+        }
+
         if (!OperatingSystem.IsLinux())
             return ResolveConfigPaths(profile.ConfigPath);
 
@@ -408,6 +414,95 @@ public class GameProfileService
         }
 
         return results.ToList();
+    }
+
+    private static List<string> ResolveSteamCommonPaths(string rawPath)
+    {
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var matchedPaths = new HashSet<string>(comparer);
+
+        string normalized = rawPath.Replace('\\', '/').Trim();
+        const string token = "{STEAM_COMMON}/";
+        int idx = normalized.IndexOf(token, StringComparison.OrdinalIgnoreCase);
+        if (idx < 0) return matchedPaths.ToList();
+
+        string relativeUnderCommon = normalized[(idx + token.Length)..];
+        foreach (string commonDir in DiscoverSteamCommonDirectories())
+        {
+            foreach (string matched in ResolveWildcardCaseInsensitive(commonDir, relativeUnderCommon))
+            {
+                matchedPaths.Add(matched);
+            }
+        }
+
+        return matchedPaths.ToList();
+    }
+
+    public static List<string> DiscoverSteamCommonDirectories()
+    {
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var steamRoots = new HashSet<string>(comparer);
+
+        if (OperatingSystem.IsLinux())
+        {
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (!string.IsNullOrWhiteSpace(home))
+            {
+                string[] candidateSteamDirs =
+                {
+                    Path.Combine(home, ".local", "share", "Steam"),
+                    Path.Combine(home, ".steam", "steam"),
+                    Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam")
+                };
+
+                foreach (string dir in candidateSteamDirs)
+                {
+                    if (!Directory.Exists(dir)) continue;
+                    steamRoots.Add(ResolveRealPath(dir));
+                    ParseLibraryFoldersVdf(Path.Combine(dir, "steamapps", "libraryfolders.vdf"), steamRoots);
+                }
+            }
+        }
+        else
+        {
+            var candidateRoots = new List<string>
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Steam")
+            };
+
+            try
+            {
+                foreach (var drive in DriveInfo.GetDrives())
+                {
+                    if (!drive.IsReady || drive.DriveType != DriveType.Fixed) continue;
+                    string root = drive.RootDirectory.FullName;
+                    candidateRoots.Add(Path.Combine(root, "Steam"));
+                    candidateRoots.Add(Path.Combine(root, "SteamLibrary"));
+                    candidateRoots.Add(Path.Combine(root, "Program Files (x86)", "Steam"));
+                    candidateRoots.Add(Path.Combine(root, "Games", "Steam"));
+                    candidateRoots.Add(Path.Combine(root, "Games", "SteamLibrary"));
+                }
+            }
+            catch { }
+
+            foreach (string dir in candidateRoots)
+            {
+                if (!Directory.Exists(dir)) continue;
+                steamRoots.Add(dir);
+                ParseLibraryFoldersVdf(Path.Combine(dir, "steamapps", "libraryfolders.vdf"), steamRoots);
+            }
+        }
+
+        var commonDirs = new HashSet<string>(comparer);
+        foreach (string lib in steamRoots)
+        {
+            string common = Path.Combine(lib, "steamapps", "common");
+            if (Directory.Exists(common))
+                commonDirs.Add(common);
+        }
+
+        return commonDirs.ToList();
     }
 
     private static string? MapWindowsPathToProtonUserRelative(string rawPath)
@@ -601,6 +696,9 @@ public class GameProfileService
     {
         var results = new List<string>();
         if (string.IsNullOrWhiteSpace(rawPath)) return results;
+
+        if (rawPath.Contains("{STEAM_COMMON}", StringComparison.OrdinalIgnoreCase))
+            return ResolveSteamCommonPaths(rawPath);
 
         string expanded = ExpandUserPath(rawPath);
         if (!expanded.Contains('*') && !expanded.Contains('?'))

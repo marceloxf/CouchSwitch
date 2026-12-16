@@ -1,0 +1,17 @@
+{
+  "id": "re3_remake",
+  "name": "Resident Evil 3",
+  "configPath": "{STEAM_COMMON}\\RE3\\re3_config.ini",
+  "format": "regex",
+  "processNames": ["re3"],
+  "adaptiveRules": [
+    { "pattern": "(?m)^WindowMode=(FullScreen|Normal|Windowed|Borderless)", "replacement": "WindowMode=Borderless" },
+    { "pattern": "(?m)^FullScreenMode=true", "replacement": "FullScreenMode=false" },
+    { "allowRayTracing": false, "pattern": "(?m)^RayTracingEnable=true", "replacement": "RayTracingEnable=false" },
+    { "allowRayTracing": false, "pattern": "(?m)^RayTracing=Enable", "replacement": "RayTracing=Disable" },
+    { "renderTiers": ["NativeUltra"], "pattern": "(?m)^ImageQualityRate=[\\d\\.]+", "replacement": "ImageQualityRate=1.0" },
+    { "renderTiers": ["QualityUpscale"], "pattern": "(?m)^ImageQualityRate=[\\d\\.]+", "replacement": "ImageQualityRate=0.8" },
+    { "renderTiers": ["BalancedUpscale"], "pattern": "(?m)^ImageQualityRate=[\\d\\.]+", "replacement": "ImageQualityRate=0.7" },
+    { "renderTiers": ["PerformanceUpscale"], "pattern": "(?m)^ImageQualityRate=[\\d\\.]+", "replacement": "ImageQualityRate=0.6" }
+  ]
+}

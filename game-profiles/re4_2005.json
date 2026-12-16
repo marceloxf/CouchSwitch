@@ -1,0 +1,10 @@
+{
+  "id": "re4_2005",
+  "name": "Resident Evil 4 (2005)",
+  "configPath": "%USERPROFILE%\\Documents\\My Games\\Capcom\\RE4\\config.ini",
+  "format": "regex",
+  "processNames": ["bio4"],
+  "adaptiveRules": [
+    { "pattern": "(?m)^resolution\\s+\\d+\\s+\\d+\\s+\\d+", "replacement": "resolution {TARGET_WIDTH} {TARGET_HEIGHT} {TARGET_HZ}" }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "re_revelations_2",
+  "name": "Resident Evil Revelations 2",
+  "configPath": "%LOCALAPPDATA%\\CAPCOM\\RESIDENT EVIL REVELATIONS2\\config.ini",
+  "format": "regex",
+  "processNames": ["rerev2"],
+  "adaptiveRules": [
+    { "pattern": "(?m)^Resolution=\\d+x\\d+", "replacement": "Resolution={TARGET_WIDTH}x{TARGET_HEIGHT}" },
+    { "pattern": "(?m)^RefreshRate=\\d+(\\.\\d+)?Hz", "replacement": "RefreshRate={TARGET_HZ}.00Hz" }
+  ]
+}

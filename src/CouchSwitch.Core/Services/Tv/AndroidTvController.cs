@@ -149,19 +149,38 @@ public class AndroidTvController : ITvController
             return (false, new(), "Please enter or scan the TV IP address first.");
 
         string endpoint = $"{config.IpAddress}:5555";
-        string connectOut = await RunAdbAsync(adb, $"connect {endpoint}", 6000);
-        await Task.Delay(1500);
-        string devicesOut = await RunAdbAsync(adb, "devices", 4000);
+        string preDevices = await RunAdbAsync(adb, "devices", 4000);
+        bool alreadyAuthorized = preDevices.Contains($"{endpoint}\tdevice", StringComparison.OrdinalIgnoreCase);
 
-        if (devicesOut.Contains("unauthorized", StringComparison.OrdinalIgnoreCase) ||
-            connectOut.Contains("failed to authenticate", StringComparison.OrdinalIgnoreCase))
+        if (!alreadyAuthorized)
         {
-            return (false, new(), "Check your TV screen now. Tick 'Always allow from this computer', click Allow, and press Pair again.");
-        }
+            // Force a fresh RSA handshake if a stale unauthorized/offline session is cached by the ADB daemon
+            if (preDevices.Contains(endpoint, StringComparison.OrdinalIgnoreCase))
+            {
+                await RunAdbAsync(adb, $"disconnect {endpoint}", 3000);
+                string afterDisc = await RunAdbAsync(adb, "devices", 3000);
+                if (afterDisc.Contains(endpoint, StringComparison.OrdinalIgnoreCase))
+                {
+                    await RunAdbAsync(adb, "kill-server", 4000);
+                    await Task.Delay(500);
+                    await RunAdbAsync(adb, "start-server", 5000);
+                }
+            }
 
-        if (!devicesOut.Contains($"{endpoint}\tdevice", StringComparison.OrdinalIgnoreCase))
-        {
-            return (false, new(), $"Could not connect to {endpoint}. Ensure ADB / Network Debugging is enabled in TV Developer Options. ({connectOut.Trim()})");
+            string connectOut = await RunAdbAsync(adb, $"connect {endpoint}", 6000);
+            await Task.Delay(1500);
+            string devicesOut = await RunAdbAsync(adb, "devices", 4000);
+
+            if (devicesOut.Contains($"{endpoint}\tunauthorized", StringComparison.OrdinalIgnoreCase) ||
+                connectOut.Contains("failed to authenticate", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, new(), "Check your TV Home screen now (exit HDMI input if needed). Tick 'Always allow from this computer', click Allow, and press Pair again.");
+            }
+
+            if (!devicesOut.Contains($"{endpoint}\tdevice", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, new(), $"Could not connect to {endpoint}. Ensure ADB / Network Debugging is enabled in TV Developer Options. ({connectOut.Trim()})");
+            }
         }
 
         // Unlock Networked Standby on TCL models and keep network interface awake

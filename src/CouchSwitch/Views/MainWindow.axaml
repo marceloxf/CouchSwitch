@@ -31,7 +31,7 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="CouchSwitch" FontSize="17" FontWeight="SemiBold" Foreground="#EDEDED" />
                             <Border Background="#181818" BorderBrush="#2C2C2C" BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="8,1,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="v2.0" FontFamily="monospace" FontSize="10.5" Foreground="#8A8A8A" />
+                                <TextBlock Text="v2.1" FontFamily="monospace" FontSize="10.5" Foreground="#8A8A8A" />
                             </Border>
                         </StackPanel>
                         <TextBlock Text="1-click Living Room Console &amp; Virtual HDMI-CEC" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
