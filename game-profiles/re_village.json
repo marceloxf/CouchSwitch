@@ -1,7 +1,7 @@
 {
   "id": "re_village",
   "name": "Resident Evil Village",
-  "configPath": "{STEAM_COMMON}\\Resident Evil Village BIOHAZARD VILLAGE\\config.ini",
+  "configPath": "{STEAM_COMMON}\\Resident Evil Village*BIOHAZARD VILLAGE\\config.ini",
   "format": "regex",
   "processNames": ["re8"],
   "adaptiveRules": [

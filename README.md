@@ -136,18 +136,18 @@ The [`game-profiles/`](game-profiles/) directory provides non-destructive config
 | **Persona 3 Reload** | `%LOCALAPPDATA%\P3R\Saved\Config\*\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |
 | **Red Dead Redemption 2** | `%USERPROFILE%\Documents\Rockstar Games\Red Dead Redemption 2\Settings\system.xml` | Resolution, refresh rate, DLSS/FSR2 tier, VRAM texture quality |
 | **Resident Evil 0 HD Remaster** | `%LOCALAPPDATA%\CAPCOM\RE0\config.ini` | Output resolution, refresh rate sync |
-| **Resident Evil 2** | `{STEAM_COMMON}\RESIDENT EVIL 2 BIOHAZARD RE2\re2_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil 2** | `{STEAM_COMMON}\RESIDENT EVIL 2*BIOHAZARD RE2\re2_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
 | **Resident Evil 3** | `{STEAM_COMMON}\RE3\re3_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
 | **Resident Evil 4 (2005)** | `%USERPROFILE%\Documents\My Games\Capcom\RE4\config.ini` | Output resolution and refresh rate sync |
-| **Resident Evil 4 (2023)** | `{STEAM_COMMON}\RESIDENT EVIL 4 BIOHAZARD RE4\local_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil 4 (2023)** | `{STEAM_COMMON}\RESIDENT EVIL 4*BIOHAZARD RE4\local_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
 | **Resident Evil 5** | `%USERPROFILE%\Documents\CAPCOM\RESIDENT EVIL 5\config.ini` | Output resolution, refresh rate sync |
 | **Resident Evil 6** | `%USERPROFILE%\Documents\CAPCOM\RESIDENT EVIL 6\config.ini` | Output resolution, refresh rate sync |
-| **Resident Evil 7: Biohazard** | `{STEAM_COMMON}\RESIDENT EVIL 7 biohazard\re7_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil 7: Biohazard** | `{STEAM_COMMON}\RESIDENT EVIL 7*biohazard\re7_config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
 | **Resident Evil HD Remaster** | `%LOCALAPPDATA%\CAPCOM\Resident Evil - biohazard @HD REMASTER\config.ini` | Output resolution, refresh rate sync |
-| **Resident Evil Requiem** | `{STEAM_COMMON}\RESIDENT EVIL requiem BIOHAZARD requiem\config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil Requiem** | `{STEAM_COMMON}\RESIDENT EVIL requiem*BIOHAZARD requiem\config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
 | **Resident Evil Revelations** | `%LOCALAPPDATA%\CAPCOM\RESIDENT EVIL REVELATIONS\config.ini` | Output resolution, refresh rate sync |
 | **Resident Evil Revelations 2** | `%LOCALAPPDATA%\CAPCOM\RESIDENT EVIL REVELATIONS2\config.ini` | Output resolution, refresh rate sync |
-| **Resident Evil Village** | `{STEAM_COMMON}\Resident Evil Village BIOHAZARD VILLAGE\config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
+| **Resident Evil Village** | `{STEAM_COMMON}\Resident Evil Village*BIOHAZARD VILLAGE\config.ini` | Borderless active-display sync, render scale tier, RT guardrail |
 | **Sekiro: Shadows Die Twice** | `%APPDATA%\Sekiro\*\GraphicsConfig.xml` | Window/Fullscreen resolution, VRAM texture quality |
 | **Silent Hill 2** | `%LOCALAPPDATA%\SilentHill2\Saved\Config\Windows\GameUserSettings.ini` | Resolution sync, VRAM texture, shadow, and reflection scalability |
 | **Star Wars Jedi: Survivor** | `%LOCALAPPDATA%\SwGame\Saved\Config\WindowsNoEditor\GameUserSettings.ini` | Resolution sync, VRAM texture and shadow scalability |

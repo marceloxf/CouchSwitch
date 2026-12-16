@@ -1,7 +1,7 @@
 {
   "id": "re4_remake",
   "name": "Resident Evil 4 (2023)",
-  "configPath": "{STEAM_COMMON}\\RESIDENT EVIL 4 BIOHAZARD RE4\\local_config.ini",
+  "configPath": "{STEAM_COMMON}\\RESIDENT EVIL 4*BIOHAZARD RE4\\local_config.ini",
   "format": "regex",
   "processNames": ["re4"],
   "adaptiveRules": [

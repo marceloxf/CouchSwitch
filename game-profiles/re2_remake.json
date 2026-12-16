@@ -1,11 +1,12 @@
 {
   "id": "re2_remake",
   "name": "Resident Evil 2",
-  "configPath": "{STEAM_COMMON}\\RESIDENT EVIL 2 BIOHAZARD RE2\\re2_config.ini",
+  "configPath": "{STEAM_COMMON}\\RESIDENT EVIL 2*BIOHAZARD RE2\\re2_config.ini",
   "format": "regex",
   "processNames": ["re2"],
   "adaptiveRules": [
     { "pattern": "(?m)^WindowMode=(FullScreen|Normal|Windowed|Borderless)", "replacement": "WindowMode=Borderless" },
+    { "pattern": "(?m)^PCWindowMode=[012]", "replacement": "PCWindowMode=2" },
     { "pattern": "(?m)^FullScreenMode=true", "replacement": "FullScreenMode=false" },
     { "allowRayTracing": false, "pattern": "(?m)^RayTracingEnable=true", "replacement": "RayTracingEnable=false" },
     { "allowRayTracing": false, "pattern": "(?m)^RayTracing=Enable", "replacement": "RayTracing=Disable" },

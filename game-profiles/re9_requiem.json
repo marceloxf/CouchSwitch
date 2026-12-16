@@ -1,7 +1,7 @@
 {
   "id": "re9_requiem",
   "name": "Resident Evil Requiem",
-  "configPath": "{STEAM_COMMON}\\RESIDENT EVIL requiem BIOHAZARD requiem\\config.ini",
+  "configPath": "{STEAM_COMMON}\\RESIDENT EVIL requiem*BIOHAZARD requiem\\config.ini",
   "format": "regex",
   "processNames": ["re9"],
   "adaptiveRules": [

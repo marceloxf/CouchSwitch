@@ -1,7 +1,7 @@
 {
   "id": "re7",
   "name": "Resident Evil 7: Biohazard",
-  "configPath": "{STEAM_COMMON}\\RESIDENT EVIL 7 biohazard\\re7_config.ini",
+  "configPath": "{STEAM_COMMON}\\RESIDENT EVIL 7*biohazard\\re7_config.ini",
   "format": "regex",
   "processNames": ["re7"],
   "adaptiveRules": [

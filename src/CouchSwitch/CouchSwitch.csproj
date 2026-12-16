@@ -17,7 +17,7 @@
 
     <AssemblyName>CouchSwitch</AssemblyName>
     <RootNamespace>CouchSwitch</RootNamespace>
-    <Version>2.1.0</Version>
+    <Version>2.1.1</Version>
     <Authors>Marcelo Ferreira</Authors>
     <Product>CouchSwitch</Product>
     <Description>Turn your Linux or Windows PC into a 1-click Living Room Console for any TV with Virtual HDMI-CEC and Hardware-Aware Game Optimization.</Description>
